@@ -4,42 +4,52 @@
 
 :root {
   color-scheme: dark;
-  --sentinel-bg: #060a12;
-  --sentinel-surface: #0b111e;
-  --sentinel-panel: #111927;
-  --sentinel-border: #233248;
-  --sentinel-intel: #06b6d4;
+  --sentinel-bg: #05080f;
+  --sentinel-surface: #090f1b;
+  --sentinel-panel: #0e1626;
+  --sentinel-hairline: rgba(148, 163, 184, 0.14);
+  --sentinel-ink: #eae8e3;
+  --sentinel-intel: #38bdf8;
   --sentinel-amber: #f59e0b;
   --sentinel-crimson: #ef4444;
   --sentinel-emerald: #10b981;
 }
 
-body {
-  background-color: var(--sentinel-bg);
-  color: #e2e8f0;
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+html {
+  scroll-behavior: smooth;
 }
 
-/* Custom sleek scrollbars */
+body {
+  background-color: var(--sentinel-bg);
+  color: var(--sentinel-ink);
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+.sentinel-atmosphere {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(56, 189, 248, 0.08), transparent 65%),
+    radial-gradient(ellipse 50% 35% at 85% 20%, rgba(14, 165, 233, 0.045), transparent 60%);
+}
+
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #080d17;
+  background: #060a12;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #233248;
+  background: #1f2d44;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334866;
+  background: #304566;
 }
 
-/* SVG flow dashes for route & communication motion */
 @keyframes route-flow {
   to {
     stroke-dashoffset: -28;
@@ -47,21 +57,21 @@ body {
 }
 
 .animate-route-flow {
-  stroke-dasharray: 8 6;
-  animation: route-flow 1.1s linear infinite;
+  stroke-dasharray: 7 7;
+  animation: route-flow 1.35s linear infinite;
 }
 
 @keyframes pulse-ring {
   0% {
     transform: scale(0.95);
-    opacity: 0.75;
+    opacity: 0.7;
   }
-  70% {
-    transform: scale(1.75);
+  75% {
+    transform: scale(1.85);
     opacity: 0;
   }
   100% {
-    transform: scale(1.75);
+    transform: scale(1.85);
     opacity: 0;
   }
 }
@@ -69,10 +79,13 @@ body {
 .animate-ping-slow {
   transform-origin: center;
   transform-box: fill-box;
-  animation: pulse-ring 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  animation: pulse-ring 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .animate-route-flow,
   .animate-ping-slow {
     animation: none !important;

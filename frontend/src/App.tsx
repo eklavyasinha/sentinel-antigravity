@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   AlertTriangle,
@@ -21,9 +22,10 @@ import { LandingPage } from './components/LandingPage';
 import { NovaCityMap } from './components/NovaCityMap';
 import { PlanEvaluatorPanel } from './components/PlanEvaluatorPanel';
 import { RagCommsPanel } from './components/RagCommsPanel';
+import { SENTINEL_EASE } from './motion/primitives';
 import type { HealthResponse, PlanDiff, SimulationState, StateEnvelope } from './types/sentinel';
 
-type RightTab = 'agents' | 'plan' | 'rag' | 'agentic';
+type RightTab = 'plan' | 'diff' | 'agents' | 'rag' | 'agentic';
 
 function getSessionId(): string {
   const existing = window.sessionStorage.getItem('sentinel_session_id');
@@ -53,10 +55,9 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [bannerNote, setBannerNote] = useState<string | null>(null);
 
-  // Guided demo state
   const [demoStep, setDemoStep] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(false);
-  const autoPlayRef = useRef(false);
+  const autoPlayRef = React.useRef(false);
 
   const syncEnvelope = useCallback((env: StateEnvelope, preferLatestPlan = true) => {
     setEnvelope(env);
@@ -85,17 +86,12 @@ export default function App() {
     loadInitial();
   }, [loadInitial]);
 
-  // Fetch custom baseline diff when user toggles compareMode
   useEffect(() => {
     if (!envelope?.state.plan_versions || envelope.state.plan_versions.length < 2) {
       setCustomDiff(null);
       return;
     }
-    if (compareMode === 'baseline') {
-      setCustomDiff(envelope.baseline_diff);
-    } else {
-      setCustomDiff(envelope.latest_diff);
-    }
+    setCustomDiff(compareMode === 'baseline' ? envelope.baseline_diff : envelope.latest_diff);
   }, [compareMode, envelope]);
 
   const state: SimulationState | null = envelope?.state || null;
@@ -103,7 +99,10 @@ export default function App() {
   const selectedPlan = useMemo(() => {
     if (!state || !state.plan_versions.length) return null;
     if (selectedPlanVersion !== null) {
-      return state.plan_versions.find((p) => p.version === selectedPlanVersion) || state.plan_versions[state.plan_versions.length - 1];
+      return (
+        state.plan_versions.find((p) => p.version === selectedPlanVersion) ||
+        state.plan_versions[state.plan_versions.length - 1]
+      );
     }
     return state.plan_versions[state.plan_versions.length - 1];
   }, [state, selectedPlanVersion]);
@@ -122,7 +121,6 @@ export default function App() {
   const awaitingApproval = latestPlan?.status === 'PROPOSED';
   const readyToExecute = Boolean(state?.active_plan_id && !awaitingApproval && state?.execution_status !== 'completed');
 
-  // Action wrappers
   const runOrchestration = async () => {
     setIsBusy(true);
     setErrorMsg(null);
@@ -150,11 +148,11 @@ export default function App() {
       const res = await sentinelApi.injectEvent(sessionId, payload);
       syncEnvelope(res);
       setCompareMode('latest');
-      setRightTab('plan');
+      setRightTab('diff');
       const labels = (res.applied_events || []).map((e) => e.label).join(' + ');
       setBannerNote(
         res.replan_result
-          ? `Event applied (${labels}) -> Adaptive replan created Plan v${res.replan_result.version} awaiting approval.`
+          ? `Event applied (${labels}) → Adaptive replan created Plan v${res.replan_result.version} awaiting approval.`
           : `Event applied: ${labels}.`,
       );
     } catch (err) {
@@ -223,7 +221,6 @@ export default function App() {
     }
   };
 
-  // Guided Demo Stepper
   const executeDemoStep = useCallback(
     async (stepIndex: number) => {
       setIsBusy(true);
@@ -258,11 +255,11 @@ export default function App() {
           syncEnvelope(res);
           setCompareMode('latest');
           setRightTab('agents');
-          setBannerNote('Step 5/8: Bridge B3 blockage + Riverside full triggered adaptive replan -> Plan v3 PROPOSED.');
+          setBannerNote('Step 5/8: Bridge B3 blockage + Riverside full triggered adaptive replan → Plan v3 PROPOSED.');
         } else if (stepIndex === 5) {
           setCompareMode('latest');
-          setRightTab('plan');
-          setBannerNote('Step 6/8: Comparing v2 -> v3: B1 detours, U-EVAC-1 -> U-EVAC-3 reallocation & shelter diversion.');
+          setRightTab('diff');
+          setBannerNote('Step 6/8: Comparing v2 → v3: B1 detours, U-EVAC-1 → U-EVAC-3 reallocation & shelter diversion.');
         } else if (stepIndex === 6) {
           const res = await sentinelApi.approvePlan(sessionId, undefined, 'Demo Operator');
           syncEnvelope(res);
@@ -324,30 +321,41 @@ export default function App() {
     );
   }
 
+  const tabs: { id: RightTab; label: string }[] = [
+    { id: 'plan', label: 'Plan & Eval' },
+    { id: 'diff', label: 'Plan Diff' },
+    { id: 'agents', label: 'Agents' },
+    { id: 'rag', label: 'RAG & SOPs' },
+    { id: 'agentic', label: 'Trace & Why' },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#060A12] text-slate-100 flex flex-col">
-      {/* Top Command Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#1E2B40] bg-[#080E1A]/95 backdrop-blur px-4 py-2">
-        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-[#05080F] text-[#EAE8E3] sentinel-atmosphere flex flex-col">
+      {/* Slim Executive Top Bar */}
+      <header className="md:sticky top-0 z-30 border-b border-white/[0.08] bg-[#05080F]/95 backdrop-blur-md px-3 sm:px-4 py-2">
+        <div className="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setView('landing')}
-              className="flex items-center gap-2 text-left hover:opacity-90"
+              className="flex items-center gap-2 text-left hover:opacity-85 transition"
+              title="Back to Sentinel Narrative"
             >
-              <div className="w-7 h-7 rounded bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center font-mono text-xs font-bold text-cyan-300">
+              <div className="w-6 h-6 rounded-sm bg-sky-400/15 border border-sky-400/45 flex items-center justify-center font-mono text-[11px] font-bold text-sky-300">
                 S
               </div>
               <div>
-                <div className="text-sm font-bold tracking-wider text-white leading-none">SENTINEL</div>
-                <div className="text-[10px] font-mono text-slate-400">NOVA CITY OPS CENTER</div>
+                <div className="font-display text-sm font-semibold tracking-[0.14em] text-[#EAE8E3] leading-none">
+                  SENTINEL
+                </div>
+                <div className="text-[9.5px] font-mono text-slate-400 hidden sm:block">NOVA CITY COMMAND</div>
               </div>
             </button>
 
-            <span className="hidden md:inline-block h-5 w-px bg-[#233248]" />
+            <span className="hidden md:inline-block h-4 w-px bg-white/[0.1]" />
 
-            <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-amber-500/15 text-amber-300 border border-amber-500/35">
-              SIMULATION ONLY
+            <span className="px-2 py-0.5 text-[9.5px] font-mono rounded-sm bg-amber-500/10 text-amber-300 border border-amber-500/30">
+              SIMULATION
             </span>
 
             {state && (
@@ -359,22 +367,21 @@ export default function App() {
                       ? `Live LLM: ${health.llm.model}`
                       : 'Running deterministic fallback rules without external API key'
                 }
-                className="px-2 py-0.5 text-[10px] font-mono rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/35"
+                className="px-2 py-0.5 text-[9.5px] font-mono rounded-sm bg-sky-400/10 text-sky-300 border border-sky-400/30"
               >
                 MODE: {state.execution_mode}
-                {state.replay_metadata?.used_replay ? ' (Recorded LLM)' : ''}
               </span>
             )}
 
-            <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono rounded bg-[#111927] text-slate-300 border border-[#233248]">
+            <span className="hidden sm:inline-block px-2 py-0.5 text-[9.5px] font-mono rounded-sm bg-[#0C1322] text-slate-300 border border-white/[0.08]">
               RAG: {state?.retrieval_mode?.toUpperCase() || 'BM25'}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {state && (
-              <span className="text-[11px] font-mono text-slate-400 hidden lg:inline">
-                Phase: <strong className="text-slate-200">{state.workflow_phase}</strong>
+              <span className="text-[10.5px] font-mono text-slate-400 hidden lg:inline">
+                Phase: <strong className="text-[#EAE8E3]">{state.workflow_phase}</strong>
               </span>
             )}
 
@@ -382,17 +389,17 @@ export default function App() {
               type="button"
               disabled={isBusy}
               onClick={runOrchestration}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white rounded transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-sky-500 hover:bg-sky-400 disabled:opacity-45 text-[#04101B] rounded-sm transition"
             >
-              <Play className="w-3.5 h-3.5" />
-              {state?.plan_versions.length ? 'Re-Run Initial Crisis' : 'Start Crisis Orchestration'}
+              <Play className="w-3 h-3 fill-current" />
+              {state?.plan_versions.length ? 'Re-Run Crisis' : 'Start Crisis Orchestration'}
             </button>
 
             <button
               type="button"
               disabled={isBusy}
               onClick={handleReset}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-[#111927] hover:bg-[#192538] border border-[#233248] text-slate-300 rounded transition"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-[#0B111E] hover:bg-[#131D31] border border-white/[0.1] text-slate-300 rounded-sm transition"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isBusy ? 'animate-spin' : ''}`} />
               Reset
@@ -401,9 +408,8 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Container */}
-      <main className="flex-1 max-w-[1600px] w-full mx-auto p-3 space-y-3">
-        {/* Guided Demo Controller */}
+      {/* Main Command Workspace */}
+      <main className="flex-1 max-w-[1640px] w-full mx-auto p-3 space-y-2.5">
         <GuidedDemoBar
           currentStep={demoStep}
           isAutoPlaying={isAutoPlaying}
@@ -414,53 +420,62 @@ export default function App() {
           onReset={handleReset}
         />
 
-        {/* Status / Error Alerts */}
-        {errorMsg && (
-          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded bg-red-950/35 border border-red-500/50 text-xs text-red-200">
-            <span className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
-              {errorMsg}
-            </span>
-            <button type="button" onClick={() => setErrorMsg(null)} className="text-[11px] underline">
-              Dismiss
-            </button>
-          </div>
-        )}
+        <AnimatePresence>
+          {errorMsg && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-sm bg-red-950/35 border border-red-500/45 text-xs text-red-200"
+            >
+              <span className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+                {errorMsg}
+              </span>
+              <button type="button" onClick={() => setErrorMsg(null)} className="text-[11px] underline">
+                Dismiss
+              </button>
+            </motion.div>
+          )}
 
-        {bannerNote && !errorMsg && (
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded bg-[#0C182B] border border-cyan-500/30 text-xs text-cyan-200">
-            <span className="flex items-center gap-2">
-              <Activity className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-              {bannerNote}
-            </span>
-            <button type="button" onClick={() => setBannerNote(null)} className="text-[11px] text-slate-400 hover:text-white">
-              Hide
-            </button>
-          </div>
-        )}
+          {bannerNote && !errorMsg && (
+            <motion.div
+              key={bannerNote}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, ease: SENTINEL_EASE }}
+              className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-sm bg-[#091323] border border-sky-400/25 text-xs text-sky-200"
+            >
+              <span className="flex items-center gap-2">
+                <Activity className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                {bannerNote}
+              </span>
+              <button type="button" onClick={() => setBannerNote(null)} className="text-[11px] text-slate-400 hover:text-white">
+                Hide
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {/* 3-Column Operational Command Grid */}
         {!state ? (
-          <div className="p-10 text-center text-sm text-slate-400 border border-[#233248] rounded">
+          <div className="p-12 text-center text-sm text-slate-400 border border-white/[0.08] rounded-sm">
             Connecting to Sentinel backend...
           </div>
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
-            {/* Left Rail: Incidents / Units / Shelters */}
-            <div className="xl:col-span-3">
-              <InventorySidebar
-                state={state}
-                selectedPlan={selectedPlan}
-                highlightIncidentId={selectedEntity?.type === 'incident' ? selectedEntity.id : null}
-                highlightUnitId={selectedEntity?.type === 'unit' ? selectedEntity.id : null}
-                onSelectIncident={(id) => setSelectedEntity({ type: 'incident', id })}
-                onSelectUnit={(id) => setSelectedEntity({ type: 'unit', id })}
-                onSelectShelter={(id) => setSelectedEntity({ type: 'shelter', id })}
-              />
-            </div>
+          <div className="grid grid-cols-1 xl:grid-cols-[265px_minmax(0,1fr)_420px] gap-3 items-start">
+            {/* Left Situation Rail */}
+            <InventorySidebar
+              state={state}
+              selectedPlan={selectedPlan}
+              highlightIncidentId={selectedEntity?.type === 'incident' ? selectedEntity.id : null}
+              highlightUnitId={selectedEntity?.type === 'unit' ? selectedEntity.id : null}
+              onSelectIncident={(id) => setSelectedEntity({ type: 'incident', id })}
+              onSelectUnit={(id) => setSelectedEntity({ type: 'unit', id })}
+              onSelectShelter={(id) => setSelectedEntity({ type: 'shelter', id })}
+            />
 
-            {/* Center Column: Interactive Map + Human Approval + Crisis Injection */}
-            <div className="xl:col-span-5 space-y-3">
+            {/* Central Expansive Map & Human Command Docks */}
+            <div className="space-y-2.5 min-w-0">
               <NovaCityMap
                 state={state}
                 selectedPlan={selectedPlan}
@@ -471,95 +486,89 @@ export default function App() {
                 highlightUnitId={selectedEntity?.type === 'unit' ? selectedEntity.id : null}
               />
 
-              {/* Mandatory Human Approval & Simulated Execution Gate */}
-              <div className="p-3 rounded-md border border-[#233248] bg-[#080E1A] space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-[11px] font-mono uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      Human-in-the-Loop Approval Gate
-                    </div>
-                    <div className="text-xs text-slate-300 mt-0.5">
-                      {awaitingApproval && latestPlan
-                        ? `Plan v${latestPlan.version} (${latestPlan.evaluation?.score.total ?? '--'}/100) is PROPOSED and awaits your explicit authorization before simulated execution.`
-                        : readyToExecute
-                          ? `Plan v${latestPlan?.version} is ACTIVE and authorized for simulated dispatch.`
-                          : state.execution_status === 'completed'
-                            ? 'Simulated execution completed across all approved assignments.'
-                            : 'Run Crisis Orchestration to generate and evaluate a response proposal.'}
-                    </div>
+              {/* Human Approval Gate Strip */}
+              <div className="px-3.5 py-2.5 rounded-sm border border-white/[0.1] bg-[#070C17] flex flex-wrap items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <div className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-amber-300 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Human Approval Gate
                   </div>
+                  <div className="text-xs text-slate-300 mt-0.5">
+                    {awaitingApproval && latestPlan
+                      ? `Plan v${latestPlan.version} (${latestPlan.evaluation?.score.total ?? '--'}/100) is PROPOSED and awaits operator sign-off.`
+                      : readyToExecute
+                        ? `Plan v${latestPlan?.version} is ACTIVE and authorized for simulated dispatch.`
+                        : state.execution_status === 'completed'
+                          ? 'Simulated dispatch execution completed across all approved assignments.'
+                          : 'Start Orchestration to generate and validate a crisis plan.'}
+                  </div>
+                </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={!awaitingApproval || isBusy}
-                      onClick={handleApprove}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-35 text-white transition"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Approve Simulated Dispatch
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!readyToExecute || isBusy}
-                      onClick={handleExecute}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded bg-cyan-600 hover:bg-cyan-500 disabled:opacity-35 text-white transition"
-                    >
-                      <Zap className="w-3.5 h-3.5" />
-                      Simulate Execution
-                    </button>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!awaitingApproval || isBusy}
+                    onClick={handleApprove}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-sm bg-emerald-500 hover:bg-emerald-400 disabled:opacity-30 text-[#03140E] transition"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Approve Simulated Dispatch
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!readyToExecute || isBusy}
+                    onClick={handleExecute}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-sm bg-sky-500 hover:bg-sky-400 disabled:opacity-30 text-[#04101B] transition"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    Simulate Execution
+                  </button>
                 </div>
               </div>
 
-              {/* Crisis Event & Natural-Language Injection Dock */}
-              <div className="p-3 rounded-md border border-[#233248] bg-[#080E1A] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-red-300 flex items-center gap-1.5">
+              {/* Crisis Escalation & Natural-Language Injection Strip */}
+              <div className="px-3.5 py-2.5 rounded-sm border border-white/[0.1] bg-[#070C17] space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-red-300 flex items-center gap-1.5">
                     <Flame className="w-3.5 h-3.5" />
-                    Dynamic Crisis Event Injection
+                    Crisis Escalation Injector
                   </span>
-                  <span className="text-[10px] font-mono text-slate-400">Triggers real state update + adaptive replan</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleInjectEvent({ event_type: 'bridge_blocked', target_id: 'B3' })}
+                      className="px-2 py-0.5 text-[10.5px] font-mono rounded-sm bg-red-950/35 hover:bg-red-900/45 border border-red-500/35 text-red-200 transition"
+                    >
+                      + Block B3
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleInjectEvent({ event_type: 'shelter_full', target_id: 'SH-RIVERSIDE' })}
+                      className="px-2 py-0.5 text-[10.5px] font-mono rounded-sm bg-amber-950/35 hover:bg-amber-900/45 border border-amber-500/35 text-amber-200 transition"
+                    >
+                      + Riverside Full
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleInjectEvent({ event_type: 'unit_unavailable', target_id: 'U-BOAT-1' })}
+                      className="px-2 py-0.5 text-[10.5px] font-mono rounded-sm bg-[#0E1626] hover:bg-[#162238] border border-white/[0.1] text-slate-200 transition"
+                    >
+                      + U-BOAT-1 Offline
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleInjectEvent({ event_type: 'additional_incident', target_id: 'N22' })}
+                      className="px-2 py-0.5 text-[10.5px] font-mono rounded-sm bg-[#0E1626] hover:bg-[#162238] border border-white/[0.1] text-slate-200 transition"
+                    >
+                      + Surge Incident
+                    </button>
+                  </div>
                 </div>
 
-                {/* Quick Escalation Triggers */}
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleInjectEvent({ event_type: 'bridge_blocked', target_id: 'B3' })}
-                    className="px-2.5 py-1 text-[11px] font-mono rounded bg-red-950/35 hover:bg-red-900/45 border border-red-500/40 text-red-200 transition"
-                  >
-                    + Block Bridge B3
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleInjectEvent({ event_type: 'shelter_full', target_id: 'SH-RIVERSIDE' })}
-                    className="px-2.5 py-1 text-[11px] font-mono rounded bg-amber-950/35 hover:bg-amber-900/45 border border-amber-500/40 text-amber-200 transition"
-                  >
-                    + Riverside Shelter Full
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleInjectEvent({ event_type: 'unit_unavailable', target_id: 'U-BOAT-1' })}
-                    className="px-2.5 py-1 text-[11px] font-mono rounded bg-[#141E2F] hover:bg-[#1C2A42] border border-[#2D405B] text-slate-200 transition"
-                  >
-                    + Unit U-BOAT-1 Offline
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleInjectEvent({ event_type: 'additional_incident', target_id: 'N22' })}
-                    className="px-2.5 py-1 text-[11px] font-mono rounded bg-[#141E2F] hover:bg-[#1C2A42] border border-[#2D405B] text-slate-200 transition"
-                  >
-                    + New Flood Surge Incident
-                  </button>
-                </div>
-
-                {/* Natural Language Crisis Prompt */}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -572,13 +581,13 @@ export default function App() {
                     type="text"
                     value={nlInput}
                     onChange={(e) => setNlInput(e.target.value)}
-                    placeholder="Type natural-language crisis update..."
-                    className="flex-1 px-2.5 py-1.5 text-xs bg-[#060A12] border border-[#233248] rounded text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+                    placeholder="Type crisis event (e.g. Bridge B3 is blocked and Riverside Shelter reached capacity)..."
+                    className="flex-1 px-2.5 py-1.5 text-xs bg-[#05080F] border border-white/[0.1] rounded-sm text-[#EAE8E3] placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
                   />
                   <button
                     type="submit"
                     disabled={isBusy || !nlInput.trim()}
-                    className="px-3 py-1.5 text-xs font-semibold bg-amber-600 hover:bg-amber-500 disabled:opacity-45 text-white rounded inline-flex items-center gap-1 transition"
+                    className="px-3 py-1.5 text-xs font-semibold bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-[#05080F] rounded-sm inline-flex items-center gap-1 transition"
                   >
                     <Send className="w-3.5 h-3.5" />
                     Inject &amp; Replan
@@ -587,71 +596,95 @@ export default function App() {
               </div>
             </div>
 
-            {/* Right Rail: Agents, Plan/Evaluator, RAG/Comms, Agentic Evidence */}
-            <div className="xl:col-span-4 bg-[#080E1A] border border-[#233248] rounded-md overflow-hidden">
-              <div className="grid grid-cols-4 bg-[#0B1220] border-b border-[#1E2B40] text-[10.5px] font-mono">
-                {[
-                  { id: 'agents', label: 'Agents' },
-                  { id: 'plan', label: 'Plan & Eval' },
-                  { id: 'rag', label: 'RAG & SOPs' },
-                  { id: 'agentic', label: 'Trace & Why' },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setRightTab(t.id as RightTab)}
-                    className={`py-2 px-1 text-center border-b-2 transition ${
-                      rightTab === t.id
-                        ? 'border-cyan-400 text-cyan-300 bg-[#0F1829]'
-                        : 'border-transparent text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+            {/* Right Contextual Intelligence Drawer */}
+            <div className="bg-[#070C17] border border-white/[0.1] rounded-sm overflow-hidden">
+              <div className="grid grid-cols-5 bg-[#090F1D] border-b border-white/[0.08] text-[10px] font-mono relative">
+                {tabs.map((t) => {
+                  const active = rightTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setRightTab(t.id)}
+                      className={`relative py-2.5 px-1 text-center transition ${
+                        active ? 'text-sky-300 bg-white/[0.03]' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {t.label}
+                      {active && (
+                        <motion.div
+                          layoutId="right-tab-underline"
+                          className="absolute bottom-0 left-0 right-0 h-[2px] bg-sky-400"
+                          transition={{ duration: 0.25, ease: SENTINEL_EASE }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
 
-              <div className="p-2.5 max-h-[730px] overflow-y-auto">
-                {rightTab === 'agents' && (
-                  <AgentGraph
-                    agents={state.agents}
-                    messages={state.messages}
-                    toolCalls={state.tool_calls}
-                  />
-                )}
-                {rightTab === 'plan' && (
-                  <PlanEvaluatorPanel
-                    planVersions={state.plan_versions}
-                    selectedPlan={selectedPlan}
-                    onSelectPlanVersion={(v) => setSelectedPlanVersion(v)}
-                    diff={customDiff}
-                    compareMode={compareMode}
-                    onToggleCompareMode={setCompareMode}
-                  />
-                )}
-                {rightTab === 'rag' && (
-                  <RagCommsPanel
-                    chunks={state.retrieved_chunks}
-                    briefing={state.briefing}
-                    retrievalMode={state.retrieval_mode}
-                    onQueryKnowledge={handleKnowledgeQuery}
-                  />
-                )}
-                {rightTab === 'agentic' && <AgenticEvidencePanel state={state} />}
+              <div className="p-3 max-h-[750px] overflow-y-auto">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={rightTab}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.2, ease: SENTINEL_EASE }}
+                  >
+                    {rightTab === 'plan' && (
+                      <PlanEvaluatorPanel
+                        mode="overview"
+                        planVersions={state.plan_versions}
+                        selectedPlan={selectedPlan}
+                        onSelectPlanVersion={(v) => setSelectedPlanVersion(v)}
+                        diff={customDiff}
+                        compareMode={compareMode}
+                        onToggleCompareMode={setCompareMode}
+                      />
+                    )}
+                    {rightTab === 'diff' && (
+                      <PlanEvaluatorPanel
+                        mode="diff"
+                        planVersions={state.plan_versions}
+                        selectedPlan={selectedPlan}
+                        onSelectPlanVersion={(v) => setSelectedPlanVersion(v)}
+                        diff={customDiff}
+                        compareMode={compareMode}
+                        onToggleCompareMode={setCompareMode}
+                      />
+                    )}
+                    {rightTab === 'agents' && (
+                      <AgentGraph
+                        agents={state.agents}
+                        messages={state.messages}
+                        toolCalls={state.tool_calls}
+                      />
+                    )}
+                    {rightTab === 'rag' && (
+                      <RagCommsPanel
+                        chunks={state.retrieved_chunks}
+                        briefing={state.briefing}
+                        retrievalMode={state.retrieval_mode}
+                        onQueryKnowledge={handleKnowledgeQuery}
+                      />
+                    )}
+                    {rightTab === 'agentic' && <AgenticEvidencePanel state={state} />}
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </div>
           </div>
         )}
       </main>
 
-      {/* Footer Disclosure */}
-      <footer className="border-t border-[#1B273A] bg-[#080E1A] px-4 py-2 text-[10.5px] text-slate-400">
-        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <footer className="border-t border-white/[0.07] bg-[#060A13] px-4 py-2 text-[10.5px] text-slate-500">
+        <div className="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5">
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
-            Sentinel Prototype • All incidents, units, shelters, routes, and dispatches are simulated in fictional Nova City.
+            <ShieldAlert className="w-3.5 h-3.5 text-amber-400/80" />
+            Sentinel Prototype • Fictional Nova City crisis simulation; not an operational dispatch system.
           </span>
-          <span className="inline-flex items-center gap-1.5 font-mono text-slate-500">
+          <span className="inline-flex items-center gap-1.5 font-mono">
             <Cpu className="w-3 h-3" />
             Session: {sessionId}
           </span>

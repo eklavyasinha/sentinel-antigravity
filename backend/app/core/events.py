@@ -440,10 +440,27 @@ def simulate_plan_execution(
         state.execution_status = "completed"
         state.workflow_phase = "SIMULATION_COMPLETED"
         if state.briefing:
+            open_shelters = [
+                f"{s.name} ({s.remaining_capacity} beds open)"
+                for s in state.shelters
+                if s.status == "open"
+            ]
+            blocked_bridges = [
+                e.bridge_id for e in state.city_graph.edges if e.is_bridge and e.status == "blocked"
+            ]
             state.briefing.internal_briefing = (
                 f"[SIMULATED OPS BRIEFING] Nova City simulation completed at tick {state.tick + steps}: "
                 f"Plan v{plan.version} ({plan.strategy}, status COMPLETED) dispatched {len(dispatched)} unit(s), "
                 f"resolved {len(completed)} incident(s), and sheltered {evacuated_total} simulated evacuee(s)."
+            )
+            state.briefing.public_advisory_draft = (
+                f"[SIMULATED PUBLIC ADVISORY — DO NOT BROADCAST] Post-dispatch shelter availability: "
+                f"{', '.join(open_shelters)}. "
+                + (
+                    f"Bridge {', '.join(blocked_bridges)} remains closed; emergency detours operate via North Causeway Bridge B1."
+                    if blocked_bridges
+                    else "Follow local warden guidance."
+                )
             )
 
     state.tick += steps

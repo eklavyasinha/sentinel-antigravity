@@ -35,9 +35,10 @@ export const AgenticEvidencePanel: React.FC<AgenticEvidencePanelProps> = ({ stat
     {
       label: 'Evaluator Critique & Replan',
       ready: Boolean(v1?.evaluation?.verdict === 'NEEDS_REVISION' && v2),
-      detail: v1 && v2
-        ? `v1 (${v1.evaluation?.score.total}/100 NEEDS_REVISION) → v2 (${v2.evaluation?.score.total}/100 ${v2.evaluation?.verdict})`
-        : 'Awaiting initial baseline critique & revision',
+      detail:
+        v1 && v2
+          ? `v1 (${v1.evaluation?.score.total}/100 NEEDS_REVISION) → v2 (${v2.evaluation?.score.total}/100 ${v2.evaluation?.verdict})`
+          : 'Awaiting initial baseline critique & revision',
     },
     {
       label: 'Adaptive Event Replanning',
@@ -66,33 +67,25 @@ export const AgenticEvidencePanel: React.FC<AgenticEvidencePanelProps> = ({ stat
 
   return (
     <div className="space-y-3">
-      {/* Why Sentinel Is Agentic */}
-      <div className="p-2.5 bg-[#080E1A] border border-[#233248] rounded-md space-y-2">
+      <div className="p-2.5 bg-[#070C17] border border-white/[0.1] rounded-sm space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+          <span className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-sky-300 flex items-center gap-1.5">
             <Shield className="w-3.5 h-3.5" />
-            Why Sentinel Is Agentic (Live Evidence)
+            Why Sentinel Is Agentic
           </span>
           <span className="text-[9.5px] font-mono text-slate-400">Mode: {state.execution_mode}</span>
         </div>
 
-        <div className="grid grid-cols-1 gap-1.5">
+        <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
           {pillars.map((p) => (
-            <div
-              key={p.label}
-              className={`p-2 rounded border text-xs flex items-start gap-2 ${
-                p.ready
-                  ? 'bg-emerald-950/15 border-emerald-500/30'
-                  : 'bg-[#0B1220] border-[#1E2B40]'
-              }`}
-            >
+            <div key={p.label} className="py-2 flex items-start gap-2 text-xs">
               {p.ready ? (
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
               ) : (
                 <Clock className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
               )}
               <div>
-                <div className="font-semibold text-[11px] text-slate-100">{p.label}</div>
+                <div className="font-semibold text-[11px] text-[#EAE8E3]">{p.label}</div>
                 <div className="text-[10.5px] text-slate-400 leading-snug">{p.detail}</div>
               </div>
             </div>
@@ -100,12 +93,11 @@ export const AgenticEvidencePanel: React.FC<AgenticEvidencePanelProps> = ({ stat
         </div>
       </div>
 
-      {/* Traceable Event History */}
-      <div className="p-2.5 bg-[#080E1A] border border-[#233248] rounded-md space-y-2">
+      <div className="p-2.5 bg-[#070C17] border border-white/[0.1] rounded-sm space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-mono uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-            <Activity className="w-3.5 h-3.5 text-cyan-400" />
-            System &amp; Crisis Event Log ({state.events.length})
+          <span className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-slate-300 flex items-center gap-1.5">
+            <Activity className="w-3.5 h-3.5 text-sky-400" />
+            Event History ({state.events.length})
           </span>
           <Terminal className="w-3.5 h-3.5 text-slate-500" />
         </div>
@@ -114,17 +106,17 @@ export const AgenticEvidencePanel: React.FC<AgenticEvidencePanelProps> = ({ stat
           {[...state.events].reverse().map((evt) => {
             const sevClass =
               evt.severity === 'critical'
-                ? 'border-red-500/40 bg-red-950/20'
+                ? 'border-red-500/35 bg-red-950/20'
                 : evt.severity === 'warning'
-                  ? 'border-amber-500/40 bg-amber-950/20'
+                  ? 'border-amber-500/35 bg-amber-950/20'
                   : evt.severity === 'success'
-                    ? 'border-emerald-500/35 bg-emerald-950/15'
-                    : 'border-[#1E2B40] bg-[#0B1220]';
+                    ? 'border-emerald-500/30 bg-emerald-950/15'
+                    : 'border-white/[0.08] bg-[#090F1D]';
             return (
-              <div key={evt.event_id} className={`p-2 rounded border text-[11px] ${sevClass}`}>
+              <div key={evt.event_id} className={`p-2 rounded-sm border text-[11px] ${sevClass}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-100">{evt.title}</span>
-                  <span className="px-1.5 py-0.5 text-[9px] font-mono bg-[#060A12] text-slate-400 rounded">
+                  <span className="font-semibold text-[#EAE8E3]">{evt.title}</span>
+                  <span className="px-1.5 py-0.5 text-[9px] font-mono bg-[#05080F] text-slate-400 rounded-sm">
                     {evt.category}
                   </span>
                 </div>
