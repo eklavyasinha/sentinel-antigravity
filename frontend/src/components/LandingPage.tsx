@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Play, RotateCcw } from 'lucide-react';
 import { EditorialReveal, SENTINEL_EASE } from '../motion/primitives';
+import { HeroAtmosphere } from './HeroAtmosphere';
+import { StoryTimeline } from './StoryTimeline';
 import type { ExecutionMode } from '../types/sentinel';
 
 interface LandingPageProps {
@@ -112,17 +114,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onLaunchGuidedDemo,
 }) => {
   const reduce = useReducedMotion();
+  const heroRef = useRef<HTMLElement>(null);
   const [showStickyCta, setShowStickyCta] = useState(false);
   const [activeCapIdx, setActiveCapIdx] = useState(0);
   const [simKey, setSimKey] = useState<'b3' | 'riverside' | 'boat' | 'surge'>('b3');
   const [timelineFocus, setTimelineFocus] = useState<'v1' | 'v2'>('v1');
-
-  const timelineRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress: timelineProgress } = useScroll({
-    target: timelineRef,
-    offset: ['start 65%', 'end 75%'],
-  });
-  const pathFill = useTransform(timelineProgress, [0, 1], [0.06, 1]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -180,86 +176,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </div>
 
-      {/* SECTION 1 — FULL-VIEWPORT ATMOSPHERIC HERO (Matches Marble Sky-to-Water Gradient & Centered Editorial Tagline) */}
+      {/* SECTION 1 — FULL-VIEWPORT ATMOSPHERIC HERO (Exact Composition + Living Multi-Layer Animation) */}
       <section
+        ref={heroRef}
         className="relative min-h-[100svh] flex flex-col justify-between overflow-hidden text-white"
         style={{
           background: 'linear-gradient(180deg, #2B5E92 0%, #194572 44%, #0B335B 74%, #00254D 100%)',
         }}
       >
-        {/* Layered Environmental Horizon & River Skyline SVG */}
-        <svg
-          viewBox="0 0 1440 900"
-          preserveAspectRatio="xMidYMax slice"
-          className="absolute inset-0 w-full h-full pointer-events-none"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="skyMist" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#8CC2EE" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#00254D" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id="beaconSweep" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-
-          {/* Subtle Atmospheric Mist Layers */}
-          <ellipse cx="420" cy="240" rx="480" ry="70" fill="url(#skyMist)" className="animate-drift-slow" />
-          <ellipse cx="1060" cy="290" rx="420" ry="60" fill="url(#skyMist)" />
-
-          {/* Distant Highland Ridge & Midtown Silhouettes */}
-          <path
-            d="M0 540 L120 495 L230 515 L360 468 L475 505 L560 540 L0 540 Z"
-            fill="#0A2B4C"
-            opacity="0.7"
-          />
-          {/* Midtown Urban Blocks */}
-          <g fill="#082442" opacity="0.88">
-            <rect x="290" y="452" width="44" height="90" />
-            <rect x="342" y="425" width="38" height="117" />
-            <rect x="392" y="446" width="52" height="96" />
-            <rect x="454" y="470" width="46" height="72" />
-            <rect x="940" y="472" width="48" height="70" />
-            <rect x="998" y="454" width="60" height="88" />
-            <rect x="1070" y="478" width="54" height="64" />
-          </g>
-
-          {/* Signal Tower / Beacon Sweep (Nova General / Civic Core) */}
-          <line x1="361" y1="425" x2="361" y2="395" stroke="#EAF4FB" strokeOpacity="0.45" strokeWidth="2" />
-          <circle cx="361" cy="393" r="4" fill="#FA0E1C" />
-          <polygon points="361,393 740,340 740,425" fill="url(#beaconSweep)" opacity="0.5" />
-
-          {/* River Crossing Spans B1 & B3 Silhouette */}
-          <path d="M490 538 Q720 496 955 538" fill="none" stroke="#133D66" strokeWidth="5" />
-          <line x1="590" y1="520" x2="590" y2="544" stroke="#133D66" strokeWidth="3" />
-          <line x1="850" y1="520" x2="850" y2="544" stroke="#133D66" strokeWidth="3" />
-
-          {/* Deep River Foreground Band seamlessly blending into #00254D */}
-          <path
-            d="M0 538 Q360 526 720 538 T1440 535 L1440 900 L0 900 Z"
-            fill="#00254D"
-          />
-          <path
-            d="M0 558 Q360 546 720 560 T1440 554"
-            fill="none"
-            stroke="#EAF4FB"
-            strokeOpacity="0.16"
-            strokeWidth="1.5"
-          />
-          <path
-            d="M120 600 Q520 588 920 602 T1380 596"
-            fill="none"
-            stroke="#EAF4FB"
-            strokeOpacity="0.1"
-            strokeWidth="1.2"
-          />
-
-          {/* Subtle Incident Beacons on Floodplain */}
-          <circle cx="972" cy="512" r="14" fill="none" stroke="#FA0E1C" strokeOpacity="0.55" strokeWidth="1.4" className="animate-ping-slow" />
-          <circle cx="972" cy="512" r="4" fill="#FA0E1C" />
-        </svg>
+        <HeroAtmosphere heroRef={heroRef} />
 
         {/* Top Spacer */}
         <div className="pt-8 px-6 text-center relative z-10">
@@ -268,9 +193,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </span>
         </div>
 
-        {/* Center Hero Wordmark + Tagline + Red Pill CTA */}
+        {/* Center Hero Wordmark + Tagline + Red Pill CTA (Preserved Unchanged) */}
         <div className="relative z-10 max-w-5xl mx-auto px-6 flex flex-col items-center text-center pb-16 sm:pb-20">
-          {/* Giant Architectural Wordmark + Crimson Badge */}
           <motion.div
             initial={reduce ? undefined : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
@@ -288,7 +212,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </span>
           </motion.div>
 
-          {/* Editorial Serif Tagline */}
           <motion.p
             initial={reduce ? undefined : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -299,7 +222,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             When crisis strikes, intelligence must act.
           </motion.p>
 
-          {/* Single Primary Crimson Pill CTA */}
           <motion.div
             initial={reduce ? undefined : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
@@ -332,7 +254,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </motion.div>
         </div>
 
-        {/* Seamless Bottom Edge */}
         <div className="h-4" />
       </section>
 
@@ -362,7 +283,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </p>
           </EditorialReveal>
 
-          {/* Subtle Capability Credibility Line */}
           <EditorialReveal delay={0.2}>
             <div className="pt-4 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs font-mono tracking-[0.12em] uppercase text-[#EAF4FB]/55">
               <span>25-Node City Graph</span>
@@ -390,138 +310,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       {/* SECTION 3 — WARM CREAM PAPER SHEET RISING OVER THE DEEP WATER (#F4EFE4, rounded-t-[30px]) */}
       <div className="relative bg-[#01070E]">
-        <div className="bg-[#F4EFE4] text-[#1C1A17] rounded-t-[30px] pt-24 sm:pt-32 pb-20">
-          {/* 3A: WELCOME TO SENTINEL + SCROLL-DRAWN CURVED RED PATH TIMELINE */}
-          <section ref={timelineRef} className="max-w-6xl mx-auto px-6 pb-24">
-            <EditorialReveal>
-              <h2 className="font-serif font-normal text-center text-[clamp(50px,9.5vw,136px)] leading-[1.02] tracking-[-0.04em] text-[#1C1A17] mb-16 sm:mb-24">
-                Welcome to Sentinel<span className="text-[#FA0E1C]">.</span>
-              </h2>
-            </EditorialReveal>
+        <div className="bg-[#F4EFE4] text-[#1C1A17] rounded-t-[30px] pb-20">
+          {/* 3A: REBUILT FULL-HEIGHT SCROLL-DRIVEN STORY LINE */}
+          <StoryTimeline
+            timelineFocus={timelineFocus}
+            onChangeTimelineFocus={setTimelineFocus}
+          />
 
-            <div className="relative grid lg:grid-cols-12 gap-8 items-start">
-              {/* Left Sticky Curved Timeline SVG */}
-              <div className="hidden lg:block lg:col-span-4 sticky top-28 h-[520px]">
-                <svg viewBox="0 0 260 520" className="w-full h-full overflow-visible">
-                  <path
-                    d="M 110 20 C 185 110, 35 190, 120 270 C 195 340, 45 420, 120 500"
-                    fill="none"
-                    stroke="rgba(250, 14, 28, 0.12)"
-                    strokeWidth="36"
-                    strokeLinecap="round"
-                  />
-                  <motion.path
-                    d="M 110 20 C 185 110, 35 190, 120 270 C 195 340, 45 420, 120 500"
-                    fill="none"
-                    stroke="#FA0E1C"
-                    strokeWidth="8"
-                    strokeLinecap="round"
-                    style={reduce ? undefined : { pathLength: pathFill }}
-                  />
-                  <circle cx="110" cy="20" r="9" fill="#FA0E1C" />
-                  <circle cx="120" cy="500" r="9" fill="#1C1A17" />
-                </svg>
-              </div>
-
-              {/* Right 4 Editorial Choreography Steps */}
-              <div className="lg:col-span-8 space-y-20 sm:space-y-28">
-                {/* Step 01 */}
-                <EditorialReveal className="space-y-4">
-                  <div className="font-sans font-bold text-[13px] tracking-[0.14em] text-[#FA0E1C]">
-                    01
-                  </div>
-                  <h3 className="font-sans font-semibold text-2xl sm:text-[28px] leading-[1.2] text-[#1C1A17]">
-                    Naive planning breaks when constraints collide
-                  </h3>
-                  <p className="text-[16px] sm:text-[17px] leading-[1.6] text-[#46423A] max-w-xl">
-                    In Nova City, a FIFO greedy planner sends scarce boats to dry extractions, overflows Riverside Shelter past 90 beds, and leaves critical South Quay Marsh uncovered.
-                  </p>
-                  <div className="pt-2 inline-flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setTimelineFocus('v1')}
-                      className={`px-4 py-2 rounded-full text-xs font-medium border transition ${
-                        timelineFocus === 'v1'
-                          ? 'bg-[#FA0E1C]/10 border-[#FA0E1C] text-[#B8000C]'
-                          : 'bg-[#FBF8F1] border-black/10 text-[#46423A]'
-                      }`}
-                    >
-                      Plan v1 Greedy (61.7 / 100)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTimelineFocus('v2')}
-                      className={`px-4 py-2 rounded-full text-xs font-medium border transition ${
-                        timelineFocus === 'v2'
-                          ? 'bg-[#1C1A17] border-[#1C1A17] text-white'
-                          : 'bg-[#FBF8F1] border-black/10 text-[#46423A]'
-                      }`}
-                    >
-                      Plan v2 Constraint-Aware (100 / 100)
-                    </button>
-                  </div>
-                  <div className="p-5 rounded-[22px] bg-[#FBF8F1] border border-black/[0.06] max-w-xl text-sm text-[#1C1A17]">
-                    {timelineFocus === 'v1' ? (
-                      <div className="space-y-1.5">
-                        <div className="font-mono text-xs text-[#FA0E1C] font-semibold">EVALUATOR VERDICT: NEEDS_REVISION</div>
-                        <div>• INC-07 (Critical water_rescue) left UNCOVERED</div>
-                        <div>• SH-RIVERSIDE overloaded at 109 / 90 (+19 overflow)</div>
-                        <div>• U-AMB-1 tied up on low-acuity screening before St. Jude Senior Care</div>
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <div className="font-mono text-xs text-emerald-700 font-semibold">EVALUATOR VERDICT: APPROVED_PROPOSAL</div>
-                        <div>• 9 / 9 incidents covered with zero double-booking</div>
-                        <div>• Boats reserved for submerged South Quay Marsh via South Floodway E-SF1</div>
-                        <div>• Evacuees balanced across Riverside, Docklands, and Metro shelters</div>
-                      </div>
-                    )}
-                  </div>
-                </EditorialReveal>
-
-                {/* Step 02 */}
-                <EditorialReveal className="space-y-4">
-                  <div className="font-sans font-bold text-[13px] tracking-[0.14em] text-[#FA0E1C]">
-                    02
-                  </div>
-                  <h3 className="font-sans font-semibold text-2xl sm:text-[28px] leading-[1.2] text-[#1C1A17]">
-                    Six specialized agents share one state
-                  </h3>
-                  <p className="text-[16px] sm:text-[17px] leading-[1.6] text-[#46423A] max-w-xl">
-                    The Command Orchestrator decomposes the crisis into a structured DAG—running Triage and BM25 Knowledge retrieval concurrently before invoking Dijkstra Routing, Resource Allocation, and deterministic Evaluation.
-                  </p>
-                </EditorialReveal>
-
-                {/* Step 03 */}
-                <EditorialReveal className="space-y-4">
-                  <div className="font-sans font-bold text-[13px] tracking-[0.14em] text-[#FA0E1C]">
-                    03
-                  </div>
-                  <h3 className="font-sans font-semibold text-2xl sm:text-[28px] leading-[1.2] text-[#1C1A17]">
-                    When Bridge B3 falls, only impacted missions replan
-                  </h3>
-                  <p className="text-[16px] sm:text-[17px] leading-[1.6] text-[#46423A] max-w-xl">
-                    Mid-crisis events invalidate only affected routes and full shelters while keeping valid assignments ACTIVE—detouring ambulances across Bridge B1 and shifting Harbor evacuations to Harbor-side U-EVAC-3.
-                  </p>
-                </EditorialReveal>
-
-                {/* Step 04 */}
-                <EditorialReveal className="space-y-4">
-                  <div className="font-sans font-bold text-[13px] tracking-[0.14em] text-[#FA0E1C]">
-                    04
-                  </div>
-                  <h3 className="font-sans font-semibold text-2xl sm:text-[28px] leading-[1.2] text-[#1C1A17]">
-                    No simulated dispatch executes without human approval
-                  </h3>
-                  <p className="text-[16px] sm:text-[17px] leading-[1.6] text-[#46423A] max-w-xl">
-                    Every initial or revised plan pauses cleanly in <code className="font-mono text-sm bg-[#EFE9DB] px-1.5 py-0.5 rounded">PROPOSED</code> status until an operator inspects the diff and approves simulated execution.
-                  </p>
-                </EditorialReveal>
-              </div>
-            </div>
-          </section>
-
-          {/* 3B: INTERACTIVE CAPABILITY PILLS + FRAMED DEEP-NAVY SHOWCASE (Exact Marble .apps Pattern) */}
+          {/* 3B: INTERACTIVE CAPABILITY PILLS + FRAMED DEEP-NAVY SHOWCASE */}
           <section className="max-w-5xl mx-auto px-6 py-20 text-center space-y-8">
             <EditorialReveal>
               <h2 className="font-serif font-normal text-[clamp(48px,9vw,130px)] leading-[1.02] tracking-[-0.04em] text-[#1C1A17]">
@@ -555,7 +351,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {activeCap.desc}
             </p>
 
-            {/* Framed Tactical Viewport (Echoing Marble's Dark Device Showcase centered on Cream Paper) */}
             <div className="mx-auto max-w-4xl rounded-[26px] bg-[#05192C] border border-black/15 p-5 sm:p-7 text-left text-[#EAF4FB] shadow-xl">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/10 font-mono text-[11px]">
                 <span className="text-[#FA0E1C] font-semibold tracking-wider">{activeCap.badge}</span>
@@ -578,7 +373,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </section>
 
-          {/* 3C: INTERACTIVE CRISIS BRANCHING SIMULATOR (Exact Marble .qm Two-Column Pattern) */}
+          {/* 3C: INTERACTIVE CRISIS BRANCHING SIMULATOR */}
           <section className="max-w-5xl mx-auto px-6 py-24 space-y-10">
             <div className="text-center space-y-4">
               <EditorialReveal>
@@ -594,7 +389,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             <div className="grid md:grid-cols-[290px_1fr] gap-8 items-start">
-              {/* Left Triggers */}
               <div className="space-y-2.5">
                 <div className="text-xs font-mono uppercase tracking-wider text-[#6F6A5E] pb-1">
                   Inject a Disruption
@@ -626,7 +420,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </button>
               </div>
 
-              {/* Right Branching Progression */}
               <div className="p-6 sm:p-8 rounded-[24px] bg-[#FBF8F1] border border-black/[0.08] space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-black/[0.08]">
                   <span className="font-mono text-xs uppercase text-[#FA0E1C] font-semibold">
@@ -656,7 +449,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </section>
         </div>
 
-        {/* SECTION 4 — DARK #141414 INTERRUPTION BAND (Exact Marble .pioneers Contrast Rhythm) */}
+        {/* SECTION 4 — DARK #141414 INTERRUPTION BAND */}
         <section className="bg-[#141414] text-white py-28 sm:py-36 px-6 text-center">
           <div className="max-w-5xl mx-auto space-y-10">
             <EditorialReveal>
@@ -695,7 +488,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* SECTION 5 — PRINCIPLES + CLOSING WIRE CTA BACK ON WARM PAPER (#F4EFE4) */}
+        {/* SECTION 5 — PRINCIPLES + CLOSING WIRE CTA */}
         <div className="bg-[#F4EFE4] text-[#1C1A17] pt-24 pb-24 px-6">
           <section className="max-w-6xl mx-auto space-y-12 pb-24">
             <EditorialReveal>
@@ -734,7 +527,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </section>
 
-          {/* Horizontal Wire Divider + Closing CTA */}
           <section className="max-w-3xl mx-auto text-center space-y-7 pt-6">
             <div className="relative flex items-center justify-center py-4">
               <div className="w-full h-px bg-black/15" />
