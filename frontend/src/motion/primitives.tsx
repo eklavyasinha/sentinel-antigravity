@@ -1,82 +1,31 @@
 import React, { useEffect, useState } from 'react';
-import { motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 
 export const SENTINEL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-export const ScrollProgressRule: React.FC = () => {
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, {
-    stiffness: 180,
-    damping: 30,
-    restDelta: 0.001,
-  });
-  const reduce = useReducedMotion();
-
-  if (reduce) return null;
-
-  return (
-    <motion.div
-      style={{ scaleX, transformOrigin: '0% 50%' }}
-      className="fixed top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-sky-400/80 via-cyan-300 to-emerald-400/80 z-50 pointer-events-none"
-    />
-  );
-};
-
-interface RevealLineProps {
+interface EditorialRevealProps {
   children: React.ReactNode;
   delay?: number;
   className?: string;
 }
 
-export const RevealLine: React.FC<RevealLineProps> = ({ children, delay = 0, className = '' }) => {
+export const EditorialReveal: React.FC<EditorialRevealProps> = ({
+  children,
+  delay = 0,
+  className = '',
+}) => {
   const reduce = useReducedMotion();
   if (reduce) return <div className={className}>{children}</div>;
   return (
-    <div className="overflow-hidden">
-      <motion.div
-        initial={{ y: '100%', opacity: 0 }}
-        animate={{ y: '0%', opacity: 1 }}
-        transition={{ duration: 0.7, delay, ease: SENTINEL_EASE }}
-        className={className}
-      >
-        {children}
-      </motion.div>
-    </div>
-  );
-};
-
-interface EditorialChapterProps {
-  children: React.ReactNode;
-  className?: string;
-  id?: string;
-  delay?: number;
-}
-
-export const EditorialChapter: React.FC<EditorialChapterProps> = ({
-  children,
-  className = '',
-  id,
-  delay = 0,
-}) => {
-  const reduce = useReducedMotion();
-  if (reduce) {
-    return (
-      <section id={id} className={className}>
-        {children}
-      </section>
-    );
-  }
-  return (
-    <motion.section
-      id={id}
-      initial={{ opacity: 0, y: 28 }}
+    <motion.div
+      initial={{ opacity: 0, y: 34 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.72, delay, ease: SENTINEL_EASE }}
+      viewport={{ once: true, amount: 0.18 }}
+      transition={{ duration: 0.7, delay, ease: SENTINEL_EASE }}
       className={className}
     >
       {children}
-    </motion.section>
+    </motion.div>
   );
 };
 

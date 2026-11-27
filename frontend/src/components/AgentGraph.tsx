@@ -20,13 +20,13 @@ const AGENT_POS: Record<string, { x: number; y: number; short: string }> = {
 };
 
 const STATUS_STYLE: Record<string, { border: string; bg: string; dot: string }> = {
-  idle: { border: '#273549', bg: '#0A101C', dot: '#64748B' },
-  planning: { border: '#38BDF8', bg: '#091E30', dot: '#38BDF8' },
-  running: { border: '#22D3EE', bg: '#08222F', dot: '#22D3EE' },
-  replanning: { border: '#F59E0B', bg: '#241808', dot: '#F59E0B' },
-  waiting: { border: '#F59E0B', bg: '#1D1509', dot: '#FBBF24' },
-  completed: { border: '#10B981', bg: '#07221A', dot: '#10B981' },
-  failed: { border: '#EF4444', bg: '#26090D', dot: '#EF4444' },
+  idle: { border: '#2D4B6E', bg: '#082644', dot: '#94A3B8' },
+  planning: { border: '#38BDF8', bg: '#0A3158', dot: '#38BDF8' },
+  running: { border: '#7DD3FC', bg: '#0B3763', dot: '#7DD3FC' },
+  replanning: { border: '#FA0E1C', bg: '#3B0810', dot: '#FA0E1C' },
+  waiting: { border: '#F59E0B', bg: '#2C2109', dot: '#FBBF24' },
+  completed: { border: '#34D399', bg: '#083226', dot: '#34D399' },
+  failed: { border: '#FA0E1C', bg: '#3B0810', dot: '#FA0E1C' },
 };
 
 export const AgentGraph: React.FC<AgentGraphProps> = ({ agents, messages, toolCalls }) => {
@@ -64,19 +64,19 @@ export const AgentGraph: React.FC<AgentGraphProps> = ({ agents, messages, toolCa
 
   return (
     <div className="space-y-3">
-      {/* Live SVG Coordination Topology */}
-      <div className="bg-[#070C17] border border-white/[0.1] rounded-sm p-2.5">
+      {/* Abyssal Instrument Container for Agent Constellation */}
+      <div className="bg-[#05192C] text-[#EAF4FB] border border-black/15 rounded-[16px] p-3">
         <div className="flex items-center justify-between px-1 pb-2">
-          <span className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-sky-300 flex items-center gap-1.5">
+          <span className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-sky-200 flex items-center gap-1.5">
             <Cpu className="w-3.5 h-3.5" />
             Agent Constellation
           </span>
-          <span className="text-[10px] font-mono text-slate-400">
+          <span className="text-[10px] font-mono text-[#EAF4FB]/70">
             {messages.length} msgs • {toolCalls.length} tools
           </span>
         </div>
 
-        <svg viewBox="0 0 460 322" className="w-full h-auto bg-[#050912] rounded-sm border border-white/[0.06]">
+        <svg viewBox="0 0 460 322" className="w-full h-auto bg-[#031223] rounded-[12px] border border-white/10">
           {[
             ['orchestrator', 'triage'],
             ['orchestrator', 'knowledge'],
@@ -95,7 +95,7 @@ export const AgentGraph: React.FC<AgentGraphProps> = ({ agents, messages, toolCa
                 y1={p1.y}
                 x2={p2.x}
                 y2={p2.y}
-                stroke="rgba(148,163,184,0.12)"
+                stroke="rgba(234,244,251,0.14)"
                 strokeWidth={1.2}
               />
             );
@@ -114,9 +114,9 @@ export const AgentGraph: React.FC<AgentGraphProps> = ({ agents, messages, toolCa
                   y1={p1.y}
                   x2={p2.x}
                   y2={p2.y}
-                  stroke={isCritique ? '#F59E0B' : '#38BDF8'}
+                  stroke={isCritique ? '#FA0E1C' : '#7DD3FC'}
                   strokeWidth={2}
-                  strokeOpacity={0.85}
+                  strokeOpacity={0.9}
                   className="animate-route-flow"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -126,15 +126,15 @@ export const AgentGraph: React.FC<AgentGraphProps> = ({ agents, messages, toolCa
                   cx={mx}
                   cy={my}
                   r={8}
-                  fill="#09101E"
-                  stroke={isCritique ? '#F59E0B' : '#38BDF8'}
+                  fill="#00254D"
+                  stroke={isCritique ? '#FA0E1C' : '#7DD3FC'}
                   strokeWidth={1}
                 />
                 <text
                   x={mx}
                   y={my + 3}
                   textAnchor="middle"
-                  className="fill-slate-100 text-[8px] font-mono font-bold"
+                  className="fill-white text-[8px] font-mono font-bold"
                 >
                   {edge.count}
                 </text>
@@ -159,19 +159,19 @@ export const AgentGraph: React.FC<AgentGraphProps> = ({ agents, messages, toolCa
                   y={-22}
                   width={116}
                   height={44}
-                  rx={3}
+                  rx={6}
                   fill={style.bg}
-                  stroke={selected ? '#EAE8E3' : style.border}
-                  strokeWidth={selected ? 1.8 : 1.2}
+                  stroke={selected ? '#FFFFFF' : style.border}
+                  strokeWidth={selected ? 2 : 1.2}
                 />
                 <circle cx={-45} cy={-7} r={3.6} fill={style.dot} />
-                <text x={-36} y={-4} className="fill-[#EAE8E3] text-[9.5px] font-semibold">
+                <text x={-36} y={-4} className="fill-white text-[9.5px] font-semibold">
                   {pos.short}
                 </text>
-                <text x={-48} y={12} className="fill-slate-400 text-[7.8px] font-mono uppercase">
+                <text x={-48} y={12} className="fill-[#EAF4FB]/70 text-[7.8px] font-mono uppercase">
                   {status} • {info?.tool_calls_count ?? 0}T
                 </text>
-                <text x={50} y={12} textAnchor="end" className="fill-sky-300/85 text-[7.5px] font-mono">
+                <text x={50} y={12} textAnchor="end" className="fill-sky-300 text-[7.5px] font-mono">
                   {info?.execution_mode || 'RULES'}
                 </text>
               </g>
@@ -180,7 +180,7 @@ export const AgentGraph: React.FC<AgentGraphProps> = ({ agents, messages, toolCa
         </svg>
 
         {filterAgent !== 'all' && (
-          <div className="mt-2 flex items-center justify-between px-1 text-[10px] font-mono text-sky-300">
+          <div className="mt-2 flex items-center justify-between px-1 text-[10px] font-mono text-sky-200">
             <span>Filtered: {filterAgent}</span>
             <button type="button" onClick={() => setFilterAgent('all')} className="underline">
               Clear filter
@@ -190,9 +190,9 @@ export const AgentGraph: React.FC<AgentGraphProps> = ({ agents, messages, toolCa
       </div>
 
       {/* Structured Message Stream */}
-      <div className="space-y-1.5 max-h-[370px] overflow-y-auto pr-1">
+      <div className="space-y-2 max-h-[370px] overflow-y-auto pr-1">
         {filteredMessages.length === 0 ? (
-          <div className="p-5 text-center text-xs text-slate-400 border border-dashed border-white/[0.1] rounded-sm">
+          <div className="p-5 text-center text-xs text-[#6F6A5E] border border-dashed border-black/15 rounded-[14px]">
             Launch Orchestration or Guided Demo to trace structured inter-agent messages and tool invocations.
           </div>
         ) : (
@@ -205,29 +205,29 @@ export const AgentGraph: React.FC<AgentGraphProps> = ({ agents, messages, toolCa
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25, ease: SENTINEL_EASE }}
-                className={`p-2.5 rounded-sm border text-xs ${
+                className={`p-2.5 rounded-[14px] border text-xs ${
                   isCritique
-                    ? 'bg-amber-950/20 border-amber-500/35'
-                    : 'bg-[#090F1D] border-white/[0.08]'
+                    ? 'bg-[#FA0E1C]/10 border-[#FA0E1C]/30'
+                    : 'bg-[#F4EFE4]/60 border-black/[0.07]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                    <Bot className="w-3 h-3 text-sky-400" />
-                    <span className="text-sky-300 font-semibold">{msg.from_agent}</span>
-                    <ArrowRight className="w-2.5 h-2.5 text-slate-500" />
-                    <span className="text-slate-200 font-semibold">{msg.to_agent}</span>
+                    <Bot className="w-3 h-3 text-[#FA0E1C]" />
+                    <span className="text-[#00254D] font-semibold">{msg.from_agent}</span>
+                    <ArrowRight className="w-2.5 h-2.5 text-[#6F6A5E]" />
+                    <span className="text-[#1C1A17] font-semibold">{msg.to_agent}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="px-1.5 py-0.5 rounded-sm text-[9px] font-mono bg-[#111A2C] text-slate-300 border border-white/[0.08]">
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-[#FBF8F1] text-[#46423A] border border-black/[0.08]">
                       {msg.message_type}
                     </span>
-                    <span className="px-1 py-0.5 rounded-sm text-[9px] font-mono bg-sky-500/10 text-sky-300">
+                    <span className="px-1.5 py-0.5 rounded-full text-[9px] font-mono bg-[#1C1A17] text-white">
                       {msg.execution_mode}
                     </span>
                   </div>
                 </div>
-                <p className="text-slate-200 text-[11px] leading-relaxed">{msg.payload_summary}</p>
+                <p className="text-[#1C1A17] text-[11px] leading-relaxed">{msg.payload_summary}</p>
 
                 {msg.related_tool_calls.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-1">
@@ -238,7 +238,7 @@ export const AgentGraph: React.FC<AgentGraphProps> = ({ agents, messages, toolCa
                           key={tid}
                           type="button"
                           onClick={() => setExpandedMsgId(expanded ? null : msg.message_id)}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px] font-mono bg-[#0D1627] hover:bg-[#15223B] border border-white/[0.09] rounded-sm text-emerald-300 transition"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[9.5px] font-mono bg-[#FBF8F1] hover:bg-[#EFE9DB] border border-black/[0.08] rounded-full text-[#00254D] transition"
                         >
                           <Wrench className="w-2.5 h-2.5" />
                           {tc ? `${tc.tool_name} (${tc.duration_ms}ms)` : tid}
@@ -249,17 +249,17 @@ export const AgentGraph: React.FC<AgentGraphProps> = ({ agents, messages, toolCa
                 )}
 
                 {expanded && (
-                  <div className="mt-2 pt-2 border-t border-white/[0.07] space-y-1.5">
-                    <div className="text-[10px] font-mono text-slate-400">
+                  <div className="mt-2 pt-2 border-t border-black/[0.08] space-y-1.5">
+                    <div className="text-[10px] font-mono text-[#6F6A5E]">
                       Task: {msg.task_id} • {msg.message_id}
                     </div>
                     {msg.related_tool_calls.map((tid) => {
                       const tc = toolMap[tid];
                       if (!tc) return null;
                       return (
-                        <div key={tid} className="p-2 rounded-sm bg-[#050912] border border-white/[0.07] text-[10px] font-mono">
-                          <div className="text-emerald-300 font-semibold">{tc.tool_name}</div>
-                          <div className="text-slate-300 mt-0.5">{tc.result_summary}</div>
+                        <div key={tid} className="p-2 rounded-[10px] bg-[#FBF8F1] border border-black/[0.07] text-[10px] font-mono">
+                          <div className="text-[#00254D] font-semibold">{tc.tool_name}</div>
+                          <div className="text-[#46423A] mt-0.5">{tc.result_summary}</div>
                         </div>
                       );
                     })}

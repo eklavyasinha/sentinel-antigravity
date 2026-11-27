@@ -1,5 +1,5 @@
 import React from 'react';
-import { FastForward, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { FastForward, Pause, Play, RotateCcw } from 'lucide-react';
 
 export interface DemoStepSpec {
   step: number;
@@ -40,26 +40,25 @@ export const GuidedDemoBar: React.FC<GuidedDemoBarProps> = ({
   const activeMeta = DEMO_STEPS[Math.min(currentStep, DEMO_STEPS.length - 1)];
 
   return (
-    <div className="bg-[#080E1A] border border-white/[0.1] rounded-sm px-3.5 py-2 space-y-2">
+    <div className="bg-[#FBF8F1] border border-black/[0.08] rounded-[18px] px-4 py-2.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider bg-sky-400/15 text-sky-300 border border-sky-400/35 rounded-sm shrink-0">
-            <Sparkles className="w-3 h-3" />
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="inline-flex items-center px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-[#FA0E1C] text-white rounded-full shrink-0">
             Demo {Math.min(currentStep, DEMO_STEPS.length)}/{DEMO_STEPS.length}
           </span>
-          <div className="text-xs text-slate-200 truncate">
-            <strong className="text-[#EAE8E3]">{activeMeta.title}:</strong>{' '}
-            <span className="text-slate-400">{activeMeta.description}</span>
+          <div className="text-xs text-[#46423A] truncate">
+            <strong className="text-[#1C1A17] font-semibold">{activeMeta.title}:</strong>{' '}
+            <span>{activeMeta.description}</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {!isAutoPlaying ? (
             <button
               type="button"
               disabled={isBusy || currentStep >= DEMO_STEPS.length}
               onClick={onAutoPlay}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#EAE8E3] hover:bg-white disabled:opacity-40 text-[#05080F] rounded-sm transition"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-[#FA0E1C] hover:bg-[#D90B17] disabled:opacity-40 text-white rounded-full transition"
             >
               <Play className="w-3 h-3 fill-current" />
               Run Guided Demo
@@ -68,7 +67,7 @@ export const GuidedDemoBar: React.FC<GuidedDemoBarProps> = ({
             <button
               type="button"
               onClick={onStopAutoPlay}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-[#05080F] rounded-sm transition"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-[#1C1A17] hover:bg-black text-white rounded-full transition"
             >
               <Pause className="w-3 h-3 fill-current" />
               Pause Demo
@@ -79,7 +78,7 @@ export const GuidedDemoBar: React.FC<GuidedDemoBarProps> = ({
             type="button"
             disabled={isBusy || isAutoPlaying || currentStep >= DEMO_STEPS.length}
             onClick={onNextStep}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-[#0E1626] hover:bg-[#162238] border border-white/[0.12] disabled:opacity-40 text-slate-100 rounded-sm transition"
+            className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-medium bg-[#EFE9DB] hover:bg-[#E3DDCE] border border-black/[0.08] disabled:opacity-40 text-[#1C1A17] rounded-full transition"
           >
             <FastForward className="w-3.5 h-3.5" />
             Next Step
@@ -89,16 +88,15 @@ export const GuidedDemoBar: React.FC<GuidedDemoBarProps> = ({
             type="button"
             disabled={isBusy}
             onClick={onReset}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-[#0B111E] hover:bg-[#131D31] border border-white/[0.08] text-slate-300 rounded-sm transition"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-transparent hover:bg-[#EFE9DB] border border-black/[0.08] text-[#46423A] rounded-full transition"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3 h-3" />
             Reset
           </button>
         </div>
       </div>
 
-      {/* Crisp 8-Step Segmented Progress Track */}
-      <div className="grid grid-cols-8 gap-1">
+      <div className="grid grid-cols-8 gap-1.5">
         {DEMO_STEPS.map((s, idx) => {
           const done = idx < currentStep;
           const active = idx === currentStep && currentStep < DEMO_STEPS.length;
@@ -107,7 +105,7 @@ export const GuidedDemoBar: React.FC<GuidedDemoBarProps> = ({
               key={s.step}
               title={`${s.step}. ${s.title}`}
               className={`h-1 rounded-full transition-colors duration-300 ${
-                done ? 'bg-emerald-400' : active ? 'bg-sky-400' : 'bg-white/[0.08]'
+                done ? 'bg-[#1C1A17]' : active ? 'bg-[#FA0E1C]' : 'bg-black/[0.08]'
               }`}
             />
           );

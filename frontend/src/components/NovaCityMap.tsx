@@ -15,7 +15,7 @@ interface NovaCityMapProps {
 }
 
 const SEVERITY_COLORS: Record<string, string> = {
-  critical: '#EF4444',
+  critical: '#FA0E1C',
   high: '#F59E0B',
   medium: '#38BDF8',
   low: '#94A3B8',
@@ -106,7 +106,6 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
     });
   }, [showGhosts, compareFromPlan, selectedPlan]);
 
-  // Real route waypoint animation coordinates when units have moved during simulated execution
   const movedUnitWaypoints = useMemo(() => {
     if (reduce) return {};
     const out: Record<string, { xs: number[]; ys: number[] }> = {};
@@ -202,15 +201,15 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
   }, [selectedEntity, incidents, resources, shelters, city_graph.edges, nodeMap, activeAssignments, selectedPlan]);
 
   return (
-    <div className="relative flex flex-col bg-[#070C17] border border-white/[0.1] rounded-sm overflow-hidden select-none">
-      {/* Crisp Single-Row Tactical Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#090F1D] border-b border-white/[0.08]">
+    <div className="relative flex flex-col bg-[#05192C] text-[#EAF4FB] border border-black/15 rounded-[22px] overflow-hidden select-none shadow-lg">
+      {/* Crisp Deep-Ocean Tactical Map Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#00254D] border-b border-white/[0.08]">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold tracking-[0.12em] uppercase text-sky-300 whitespace-nowrap">
-            <Navigation className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold tracking-[0.12em] uppercase text-[#EAF4FB] whitespace-nowrap">
+            <Navigation className="w-3.5 h-3.5 text-sky-300" />
             Nova City Grid
           </span>
-          <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap">
+          <span className="text-[11px] font-mono text-[#EAF4FB]/70 whitespace-nowrap">
             25 Nodes • {city_graph.edges.length} Segments • Tick {state.tick}
           </span>
           {b3Blocked && (
@@ -218,7 +217,7 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ duration: 0.3, ease: SENTINEL_EASE }}
-              className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-semibold bg-red-500/20 text-red-300 border border-red-500/40 rounded-sm whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-mono font-bold bg-[#FA0E1C] text-white rounded-full whitespace-nowrap"
             >
               <ShieldAlert className="w-3 h-3" />
               B3 BLOCKED
@@ -230,10 +229,10 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
           <button
             type="button"
             onClick={() => setShowFloodZones((v) => !v)}
-            className={`px-2 py-1 text-[10.5px] font-mono rounded-sm border transition ${
+            className={`px-2.5 py-1 text-[10.5px] font-mono rounded-full border transition ${
               showFloodZones
-                ? 'bg-sky-500/15 border-sky-400/40 text-sky-300'
-                : 'bg-[#0E1626] border-white/[0.08] text-slate-400 hover:text-white'
+                ? 'bg-sky-400/20 border-sky-300/45 text-sky-200'
+                : 'bg-white/[0.05] border-white/10 text-[#EAF4FB]/60 hover:text-white'
             }`}
           >
             <span className="inline-flex items-center gap-1">
@@ -244,10 +243,10 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
           <button
             type="button"
             onClick={() => setShowGhosts((v) => !v)}
-            className={`px-2 py-1 text-[10.5px] font-mono rounded-sm border transition ${
+            className={`px-2.5 py-1 text-[10.5px] font-mono rounded-full border transition ${
               showGhosts
-                ? 'bg-amber-500/15 border-amber-400/40 text-amber-300'
-                : 'bg-[#0E1626] border-white/[0.08] text-slate-400 hover:text-white'
+                ? 'bg-amber-400/20 border-amber-300/45 text-amber-200'
+                : 'bg-white/[0.05] border-white/10 text-[#EAF4FB]/60 hover:text-white'
             }`}
           >
             <span className="inline-flex items-center gap-1">
@@ -255,23 +254,23 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
               Diff Ghosts
             </span>
           </button>
-          <div className="flex items-center border border-white/[0.1] rounded-sm overflow-hidden bg-[#0E1626]">
+          <div className="flex items-center border border-white/[0.12] rounded-full overflow-hidden bg-[#01070E]/45 px-1">
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(0.85, Number((z - 0.15).toFixed(2))))}
-              className="p-1 text-slate-400 hover:text-white hover:bg-white/[0.05]"
+              className="p-1 text-[#EAF4FB]/70 hover:text-white"
               title="Zoom out"
             >
-              <Minimize2 className="w-3.5 h-3.5" />
+              <Minimize2 className="w-3 h-3" />
             </button>
-            <span className="px-1.5 text-[10px] font-mono text-slate-300">{Math.round(zoom * 100)}%</span>
+            <span className="px-1.5 text-[10px] font-mono text-[#EAF4FB]">{Math.round(zoom * 100)}%</span>
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.15).toFixed(2))))}
-              className="p-1 text-slate-400 hover:text-white hover:bg-white/[0.05]"
+              className="p-1 text-[#EAF4FB]/70 hover:text-white"
               title="Zoom in"
             >
-              <Maximize2 className="w-3.5 h-3.5" />
+              <Maximize2 className="w-3 h-3" />
             </button>
             <button
               type="button"
@@ -279,38 +278,38 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                 setZoom(1);
                 onSelectEntity(null);
               }}
-              className="p-1 text-slate-400 hover:text-white hover:bg-white/[0.05] border-l border-white/[0.08]"
+              className="p-1 text-[#EAF4FB]/70 hover:text-white border-l border-white/10 ml-0.5 pl-1.5"
               title="Reset view"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3 h-3" />
             </button>
           </div>
         </div>
       </div>
 
       {/* Main SVG Canvas */}
-      <div className="relative w-full overflow-auto bg-[#050912]">
+      <div className="relative w-full overflow-auto bg-[#031223]">
         <svg
           viewBox={`0 0 ${city_graph.width} ${city_graph.height}`}
           style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}
-          className="w-full h-auto min-h-[430px] max-h-[600px] transition-transform duration-300"
+          className="w-full h-auto min-h-[430px] max-h-[590px] transition-transform duration-300"
           onClick={() => onSelectEntity(null)}
         >
           <defs>
             <pattern id="sentinel-fine-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(148,163,184,0.06)" strokeWidth="0.65" />
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(234,244,251,0.05)" strokeWidth="0.65" />
             </pattern>
             <linearGradient id="nova-river-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#082B47" stopOpacity="0.85" />
-              <stop offset="50%" stopColor="#0B3B5E" stopOpacity="0.92" />
-              <stop offset="100%" stopColor="#07253D" stopOpacity="0.88" />
+              <stop offset="0%" stopColor="#083663" stopOpacity="0.9" />
+              <stop offset="50%" stopColor="#0C4A7E" stopOpacity="0.95" />
+              <stop offset="100%" stopColor="#072D52" stopOpacity="0.9" />
             </linearGradient>
             <radialGradient id="flood-severe" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#0EA5E9" stopOpacity="0.24" />
+              <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.24" />
               <stop offset="100%" stopColor="#0284C7" stopOpacity="0.06" />
             </radialGradient>
             <radialGradient id="flood-mod" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.16" />
+              <stop offset="0%" stopColor="#7DD3FC" stopOpacity="0.16" />
               <stop offset="100%" stopColor="#0369A1" stopOpacity="0.04" />
             </radialGradient>
           </defs>
@@ -325,16 +324,16 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                 y={d.bounds.y}
                 width={d.bounds.width}
                 height={d.bounds.height}
-                rx={4}
-                fill={d.id === 'D1' ? 'rgba(13,22,38,0.65)' : 'rgba(9,15,27,0.5)'}
-                stroke="rgba(148,163,184,0.11)"
+                rx={6}
+                fill={d.id === 'D1' ? 'rgba(0,37,77,0.45)' : 'rgba(1,7,14,0.28)'}
+                stroke="rgba(234,244,251,0.12)"
                 strokeWidth={1}
                 strokeDasharray="3 5"
               />
               <text
                 x={d.bounds.x + 12}
                 y={d.bounds.y + 20}
-                className="fill-slate-500 text-[10px] font-mono font-semibold uppercase tracking-[0.14em]"
+                className="fill-[#EAF4FB]/55 text-[10px] font-mono font-semibold uppercase tracking-[0.14em]"
               >
                 {d.id} • {d.name}
               </text>
@@ -352,12 +351,12 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
           <path
             d="M 595 15 C 612 135, 588 265, 598 370 C 605 465, 576 535, 588 615"
             fill="none"
-            stroke="#38BDF8"
-            strokeOpacity={0.22}
-            strokeWidth={1.6}
+            stroke="#EAF4FB"
+            strokeOpacity={0.2}
+            strokeWidth={1.5}
             className="animate-route-flow"
           />
-          <text x={598} y={56} textAnchor="middle" className="fill-sky-300/60 text-[8.5px] font-mono tracking-[0.2em]">
+          <text x={598} y={56} textAnchor="middle" className="fill-[#EAF4FB]/55 text-[8.5px] font-mono tracking-[0.2em]">
             NOVA RIVER
           </text>
 
@@ -375,19 +374,16 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                   <polygon
                     points={fz.polygon_points}
                     fill={fz.severity === 'severe' ? 'url(#flood-severe)' : 'url(#flood-mod)'}
-                    stroke="#38BDF8"
-                    strokeOpacity={0.35}
+                    stroke="#7DD3FC"
+                    strokeOpacity={0.38}
                     strokeWidth={1}
                     strokeDasharray="4 4"
                   />
                   <text
-                    x={Math.min(
-                      890,
-                      Number(fz.polygon_points.split(' ')[0].split(',')[0]) + 10,
-                    )}
+                    x={Math.min(890, Number(fz.polygon_points.split(' ')[0].split(',')[0]) + 10)}
                     y={Number(fz.polygon_points.split(' ')[0].split(',')[1]) + 16}
                     textAnchor={fz.id === 'FZ-01' ? 'middle' : 'start'}
-                    className="fill-sky-300/80 text-[8px] font-mono"
+                    className="fill-sky-200/85 text-[8px] font-mono"
                   >
                     {fz.id === 'FZ-01' ? `Eastside Basin • ${fz.water_level_m}m` : `${fz.name} • ${fz.water_level_m}m`}
                   </text>
@@ -428,16 +424,16 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                   y2={t.y}
                   stroke={
                     isBlocked
-                      ? '#EF4444'
+                      ? '#FA0E1C'
                       : isBoatOnly
-                        ? '#0284C7'
+                        ? '#38BDF8'
                         : edge.is_bridge
-                          ? '#475569'
-                          : '#182438'
+                          ? '#64748B'
+                          : 'rgba(234,244,251,0.16)'
                   }
                   strokeWidth={edge.is_bridge ? 5.5 : isBoatOnly ? 2.2 : 1.7}
                   strokeDasharray={isBlocked ? '4 4' : isBoatOnly ? '5 4' : undefined}
-                  strokeOpacity={isBlocked ? 0.92 : 0.85}
+                  strokeOpacity={isBlocked ? 0.95 : 0.85}
                 />
                 {edge.is_bridge && (
                   <g transform={`translate(${mx}, ${my})`}>
@@ -446,9 +442,9 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                       y={-11}
                       width={44}
                       height={22}
-                      rx={2}
-                      fill={isBlocked ? '#38090D' : '#0A1220'}
-                      stroke={isBlocked ? '#EF4444' : '#38BDF8'}
+                      rx={4}
+                      fill={isBlocked ? '#4A060B' : '#00254D'}
+                      stroke={isBlocked ? '#FA0E1C' : '#7DD3FC'}
                       strokeWidth={isBlocked ? 1.8 : 1.1}
                     />
                     <text
@@ -456,15 +452,15 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                       y={3}
                       textAnchor="middle"
                       className={`text-[9.5px] font-mono font-bold ${
-                        isBlocked ? 'fill-red-300' : 'fill-sky-200'
+                        isBlocked ? 'fill-red-200' : 'fill-[#EAF4FB]'
                       }`}
                     >
                       {edge.bridge_id}
                     </text>
                     {isBlocked && (
                       <>
-                        <circle r={21} fill="none" stroke="#EF4444" strokeWidth={1.3} className="animate-ping-slow" />
-                        <text x={0} y={23} textAnchor="middle" className="fill-red-400 text-[8.5px] font-mono font-bold">
+                        <circle r={21} fill="none" stroke="#FA0E1C" strokeWidth={1.3} className="animate-ping-slow" />
+                        <text x={0} y={23} textAnchor="middle" className="fill-red-300 text-[8.5px] font-mono font-bold">
                           BLOCKED
                         </text>
                       </>
@@ -485,7 +481,7 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                 d={d}
                 fill="none"
                 stroke="#F59E0B"
-                strokeOpacity={hasAnyHighlight ? 0.2 : 0.48}
+                strokeOpacity={hasAnyHighlight ? 0.2 : 0.52}
                 strokeWidth={2.5}
                 strokeDasharray="6 6"
               />
@@ -507,22 +503,22 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
             const isBoat = asn.route_to_incident.mode === 'boat';
 
             const strokeColor = isInvalidated
-              ? '#EF4444'
+              ? '#FA0E1C'
               : isCompleted
-                ? '#10B981'
+                ? '#34D399'
                 : isBoat
-                  ? '#38BDF8'
+                  ? '#7DD3FC'
                   : asn.status === 'ACTIVE'
-                    ? '#10B981'
-                    : '#22D3EE';
+                    ? '#34D399'
+                    : '#38BDF8';
 
             const targetOpacity = isInvalidated
-              ? 0.6
+              ? 0.62
               : hasAnyHighlight
                 ? isHighlighted
                   ? 1
                   : 0.16
-                : 0.85;
+                : 0.88;
 
             return (
               <g key={`route-${asn.assignment_id}`}>
@@ -531,7 +527,7 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                     d={dInc}
                     fill="none"
                     stroke={strokeColor}
-                    strokeWidth={isHighlighted ? 4 : 2.3}
+                    strokeWidth={isHighlighted ? 4 : 2.4}
                     strokeDasharray={isInvalidated ? '5 5' : undefined}
                     className={!isInvalidated ? 'animate-route-flow' : undefined}
                     initial={{ opacity: 0 }}
@@ -543,7 +539,7 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                   <motion.path
                     d={dSh}
                     fill="none"
-                    stroke="#A78BFA"
+                    stroke="#C4B5FD"
                     strokeWidth={isHighlighted ? 3 : 1.8}
                     strokeDasharray="4 4"
                     initial={{ opacity: 0 }}
@@ -555,13 +551,13 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
             );
           })}
 
-          {/* Animated Dispatched Unit Travel Dots along real route waypoints */}
+          {/* Animated Unit Travel Dots */}
           {Object.entries(movedUnitWaypoints).map(([uid, wp]) => (
             <motion.circle
               key={`travel-${uid}`}
               r={4.2}
-              fill="#10B981"
-              stroke="#EAE8E3"
+              fill="#34D399"
+              stroke="#FFFFFF"
               strokeWidth={1.2}
               initial={{ cx: wp.xs[0], cy: wp.ys[0], opacity: 0.9 }}
               animate={{ cx: wp.xs, cy: wp.ys, opacity: [0.95, 1, 0.85] }}
@@ -578,14 +574,14 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
 
             const fill =
               node.node_type === 'hospital'
-                ? '#EC4899'
+                ? '#F472B6'
                 : node.node_type === 'depot'
-                  ? '#818CF8'
+                  ? '#A5B4FC'
                   : node.node_type === 'shelter'
-                    ? '#10B981'
+                    ? '#34D399'
                     : node.node_type === 'critical_infra'
-                      ? '#F59E0B'
-                      : '#334155';
+                      ? '#FBBF24'
+                      : '#475569';
 
             return (
               <g
@@ -607,14 +603,14 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                 <circle
                   r={node.node_type === 'junction' ? 4.5 : 7}
                   fill={fill}
-                  stroke={isSelected ? '#FFFFFF' : '#05080F'}
-                  strokeWidth={isSelected ? 2 : 1.4}
+                  stroke={isSelected ? '#FFFFFF' : '#031223'}
+                  strokeWidth={isSelected ? 2.2 : 1.4}
                 />
                 <text
                   x={0}
                   y={16.5}
                   textAnchor="middle"
-                  className="fill-slate-400/90 text-[8px] font-mono pointer-events-none"
+                  className="fill-[#EAF4FB]/70 text-[8px] font-mono pointer-events-none"
                 >
                   {node.id}
                 </text>
@@ -632,16 +628,16 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                       y={-8}
                       width={52}
                       height={15}
-                      rx={2}
-                      fill={shelter.status === 'full' ? '#38090D' : '#063B2D'}
-                      stroke={shelter.status === 'full' ? '#EF4444' : '#10B981'}
+                      rx={3}
+                      fill={shelter.status === 'full' ? '#4A060B' : '#063B2D'}
+                      stroke={shelter.status === 'full' ? '#FA0E1C' : '#34D399'}
                       strokeWidth={0.9}
                     />
                     <text
                       x={26}
                       y={2.5}
                       textAnchor="middle"
-                      className="fill-slate-100 text-[8px] font-mono font-semibold"
+                      className="fill-white text-[8px] font-mono font-semibold"
                     >
                       {shelter.occupied}/{shelter.capacity}
                     </text>
@@ -674,15 +670,15 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                       )}
                       <polygon
                         points="0,-7.5 7.5,5.5 -7.5,5.5"
-                        fill={isResolved ? '#10B981' : color}
-                        stroke="#05080F"
+                        fill={isResolved ? '#34D399' : color}
+                        stroke="#031223"
                         strokeWidth={isActiveHl ? 2 : 1.1}
                       />
                       <text
                         x={0}
                         y={-9.5}
                         textAnchor="middle"
-                        className="fill-slate-200 text-[7.5px] font-mono font-bold"
+                        className="fill-white text-[7.5px] font-mono font-bold"
                       >
                         {inc.id.replace('INC-', '')}
                       </text>
@@ -715,8 +711,8 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
                         width={9}
                         height={9}
                         rx={u.transport_mode === 'boat' ? 4.5 : 1.5}
-                        fill={unavailable ? '#475569' : u.transport_mode === 'boat' ? '#38BDF8' : '#22D3EE'}
-                        stroke="#05080F"
+                        fill={unavailable ? '#64748B' : u.transport_mode === 'boat' ? '#7DD3FC' : '#38BDF8'}
+                        stroke="#031223"
                         strokeWidth={1.1}
                       />
                     </g>
@@ -729,13 +725,13 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
 
         {/* Subtle Hover Telemetry Pill */}
         {hoveredInfo && (
-          <div className="pointer-events-none absolute top-3 left-3 z-20 px-3 py-1.5 rounded-sm bg-[#09101E]/95 border border-sky-400/35 shadow-xl max-w-xs">
-            <div className="text-[11px] font-mono font-semibold text-sky-200">{hoveredInfo.title}</div>
-            <div className="text-[10px] text-slate-300">{hoveredInfo.subtitle}</div>
+          <div className="pointer-events-none absolute top-3 left-3 z-20 px-3 py-1.5 rounded-[10px] bg-[#00254D]/95 border border-white/15 shadow-xl max-w-xs">
+            <div className="text-[11px] font-mono font-semibold text-[#EAF4FB]">{hoveredInfo.title}</div>
+            <div className="text-[10px] text-[#EAF4FB]/80">{hoveredInfo.subtitle}</div>
           </div>
         )}
 
-        {/* Click Inspector Overlay */}
+        {/* Click Inspector Overlay in Warm Paper Card */}
         <AnimatePresence>
           {inspectedDetail && (
             <motion.div
@@ -743,24 +739,24 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
               transition={{ duration: 0.25, ease: SENTINEL_EASE }}
-              className="absolute bottom-3 right-3 z-20 w-72 p-3.5 rounded-sm bg-[#09101E]/95 border border-white/[0.15] shadow-2xl"
+              className="absolute bottom-3 right-3 z-20 w-72 p-3.5 rounded-[16px] bg-[#FBF8F1] text-[#1C1A17] border border-black/15 shadow-2xl"
             >
               <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold bg-sky-400/15 text-sky-300 border border-sky-400/30 rounded-sm">
+                <span className="px-2 py-0.5 text-[9px] font-mono font-bold bg-[#FA0E1C] text-white rounded-full">
                   {inspectedDetail.badge}
                 </span>
                 <button
                   type="button"
                   onClick={() => onSelectEntity(null)}
-                  className="text-[10px] font-mono text-slate-400 hover:text-white"
+                  className="text-[10px] font-mono text-[#6F6A5E] hover:text-[#1C1A17]"
                 >
-                  ESC / Close
+                  Close
                 </button>
               </div>
-              <div className="text-xs font-semibold text-[#EAE8E3] mb-1.5">{inspectedDetail.title}</div>
+              <div className="text-xs font-semibold text-[#1C1A17] mb-1.5">{inspectedDetail.title}</div>
               <ul className="space-y-1">
                 {inspectedDetail.lines.map((line, i) => (
-                  <li key={i} className="text-[11px] text-slate-300 leading-snug">
+                  <li key={i} className="text-[11px] text-[#46423A] leading-snug">
                     {line}
                   </li>
                 ))}
@@ -771,18 +767,18 @@ export const NovaCityMap: React.FC<NovaCityMapProps> = ({
       </div>
 
       {/* Crisp Footer Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#090F1D] border-t border-white/[0.08] text-[10px] font-mono text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-[#00254D] border-t border-white/[0.08] text-[10px] font-mono text-[#EAF4FB]/75">
         <div className="flex flex-wrap items-center gap-3.5">
-          <span className="inline-flex items-center gap-1"><span className="text-red-400">▲</span> Critical</span>
+          <span className="inline-flex items-center gap-1"><span className="text-[#FA0E1C]">▲</span> Critical</span>
           <span className="inline-flex items-center gap-1"><span className="text-amber-400">▲</span> High</span>
-          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 bg-cyan-400 inline-block" /> Road Unit</span>
-          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-400 inline-block" /> Boat</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 bg-sky-400 inline-block" /> Road Unit</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-200 inline-block" /> Boat</span>
           <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" /> Shelter</span>
-          <span className="inline-flex items-center gap-1"><span className="w-4 h-0.5 bg-cyan-400 inline-block" /> Route</span>
+          <span className="inline-flex items-center gap-1"><span className="w-4 h-0.5 bg-sky-400 inline-block" /> Route</span>
           <span className="inline-flex items-center gap-1"><span className="w-4 h-0.5 bg-amber-400 border-b border-dashed inline-block" /> Ghost Diff</span>
-          <span className="inline-flex items-center gap-1"><span className="w-4 h-0.5 bg-violet-400 inline-block" /> Evac → Shelter</span>
+          <span className="inline-flex items-center gap-1"><span className="w-4 h-0.5 bg-violet-300 inline-block" /> Evac → Shelter</span>
         </div>
-        <span className="text-slate-500">Click marker to isolate route</span>
+        <span className="text-[#EAF4FB]/50">Click marker to isolate route</span>
       </div>
     </div>
   );

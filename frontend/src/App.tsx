@@ -330,33 +330,24 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#05080F] text-[#EAE8E3] sentinel-atmosphere flex flex-col">
-      {/* Slim Executive Top Bar */}
-      <header className="md:sticky top-0 z-30 border-b border-white/[0.08] bg-[#05080F]/95 backdrop-blur-md px-3 sm:px-4 py-2">
+    <div className="min-h-screen bg-[#F4EFE4] text-[#1C1A17] flex flex-col">
+      {/* Warm Paper Executive Command Bar */}
+      <header className="md:sticky top-0 z-30 border-b border-black/[0.08] bg-[#F4EFE4]/95 backdrop-blur-md px-3 sm:px-5 py-2.5">
         <div className="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setView('landing')}
-              className="flex items-center gap-2 text-left hover:opacity-85 transition"
-              title="Back to Sentinel Narrative"
+              className="flex items-center gap-2 text-left hover:opacity-80 transition"
+              title="Back to Sentinel Story"
             >
-              <div className="w-6 h-6 rounded-sm bg-sky-400/15 border border-sky-400/45 flex items-center justify-center font-mono text-[11px] font-bold text-sky-300">
-                S
-              </div>
-              <div>
-                <div className="font-display text-sm font-semibold tracking-[0.14em] text-[#EAE8E3] leading-none">
-                  SENTINEL
-                </div>
-                <div className="text-[9.5px] font-mono text-slate-400 hidden sm:block">NOVA CITY COMMAND</div>
-              </div>
+              <span className="font-serif text-2xl tracking-tight text-[#1C1A17] leading-none">Sentinel</span>
+              <span className="px-2 py-0.5 rounded-[5px] bg-[#FA0E1C] text-white font-sans font-bold text-[9.5px] tracking-wider uppercase">
+                SIMULATION
+              </span>
             </button>
 
-            <span className="hidden md:inline-block h-4 w-px bg-white/[0.1]" />
-
-            <span className="px-2 py-0.5 text-[9.5px] font-mono rounded-sm bg-amber-500/10 text-amber-300 border border-amber-500/30">
-              SIMULATION
-            </span>
+            <span className="hidden md:inline-block h-4 w-px bg-black/15" />
 
             {state && (
               <span
@@ -367,21 +358,21 @@ export default function App() {
                       ? `Live LLM: ${health.llm.model}`
                       : 'Running deterministic fallback rules without external API key'
                 }
-                className="px-2 py-0.5 text-[9.5px] font-mono rounded-sm bg-sky-400/10 text-sky-300 border border-sky-400/30"
+                className="px-2.5 py-0.5 text-[10px] font-mono rounded-full bg-[#FBF8F1] text-[#1C1A17] border border-black/10"
               >
                 MODE: {state.execution_mode}
               </span>
             )}
 
-            <span className="hidden sm:inline-block px-2 py-0.5 text-[9.5px] font-mono rounded-sm bg-[#0C1322] text-slate-300 border border-white/[0.08]">
+            <span className="hidden sm:inline-block px-2.5 py-0.5 text-[10px] font-mono rounded-full bg-[#FBF8F1] text-[#46423A] border border-black/10">
               RAG: {state?.retrieval_mode?.toUpperCase() || 'BM25'}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {state && (
-              <span className="text-[10.5px] font-mono text-slate-400 hidden lg:inline">
-                Phase: <strong className="text-[#EAE8E3]">{state.workflow_phase}</strong>
+              <span className="text-[10.5px] font-mono text-[#6F6A5E] hidden lg:inline mr-1">
+                Phase: <strong className="text-[#1C1A17]">{state.workflow_phase}</strong>
               </span>
             )}
 
@@ -389,7 +380,7 @@ export default function App() {
               type="button"
               disabled={isBusy}
               onClick={runOrchestration}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-sky-500 hover:bg-sky-400 disabled:opacity-45 text-[#04101B] rounded-sm transition"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-[#1C1A17] hover:bg-black disabled:opacity-45 text-white rounded-full transition"
             >
               <Play className="w-3 h-3 fill-current" />
               {state?.plan_versions.length ? 'Re-Run Crisis' : 'Start Crisis Orchestration'}
@@ -399,7 +390,7 @@ export default function App() {
               type="button"
               disabled={isBusy}
               onClick={handleReset}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-[#0B111E] hover:bg-[#131D31] border border-white/[0.1] text-slate-300 rounded-sm transition"
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-[#FBF8F1] hover:bg-[#EFE9DB] border border-black/10 text-[#1C1A17] rounded-full transition"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isBusy ? 'animate-spin' : ''}`} />
               Reset
@@ -409,7 +400,7 @@ export default function App() {
       </header>
 
       {/* Main Command Workspace */}
-      <main className="flex-1 max-w-[1640px] w-full mx-auto p-3 space-y-2.5">
+      <main className="flex-1 max-w-[1640px] w-full mx-auto p-3 sm:p-4 space-y-3">
         <GuidedDemoBar
           currentStep={demoStep}
           isAutoPlaying={isAutoPlaying}
@@ -426,10 +417,10 @@ export default function App() {
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="flex items-center justify-between gap-2 px-3 py-2 rounded-sm bg-red-950/35 border border-red-500/45 text-xs text-red-200"
+              className="flex items-center justify-between gap-2 px-4 py-2 rounded-[14px] bg-[#FA0E1C]/10 border border-[#FA0E1C]/35 text-xs text-[#7A0912]"
             >
-              <span className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+              <span className="flex items-center gap-2 font-medium">
+                <AlertTriangle className="w-4 h-4 text-[#FA0E1C] shrink-0" />
                 {errorMsg}
               </span>
               <button type="button" onClick={() => setErrorMsg(null)} className="text-[11px] underline">
@@ -444,13 +435,13 @@ export default function App() {
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25, ease: SENTINEL_EASE }}
-              className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-sm bg-[#091323] border border-sky-400/25 text-xs text-sky-200"
+              className="flex items-center justify-between gap-2 px-4 py-2 rounded-[14px] bg-[#FBF8F1] border border-black/[0.08] text-xs text-[#1C1A17]"
             >
               <span className="flex items-center gap-2">
-                <Activity className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <Activity className="w-3.5 h-3.5 text-[#FA0E1C] shrink-0" />
                 {bannerNote}
               </span>
-              <button type="button" onClick={() => setBannerNote(null)} className="text-[11px] text-slate-400 hover:text-white">
+              <button type="button" onClick={() => setBannerNote(null)} className="text-[11px] text-[#6F6A5E] hover:text-[#1C1A17]">
                 Hide
               </button>
             </motion.div>
@@ -458,11 +449,11 @@ export default function App() {
         </AnimatePresence>
 
         {!state ? (
-          <div className="p-12 text-center text-sm text-slate-400 border border-white/[0.08] rounded-sm">
+          <div className="p-12 text-center text-sm text-[#6F6A5E] border border-black/10 rounded-[20px] bg-[#FBF8F1]">
             Connecting to Sentinel backend...
           </div>
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-[265px_minmax(0,1fr)_420px] gap-3 items-start">
+          <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)_420px] gap-3.5 items-start">
             {/* Left Situation Rail */}
             <InventorySidebar
               state={state}
@@ -474,8 +465,8 @@ export default function App() {
               onSelectShelter={(id) => setSelectedEntity({ type: 'shelter', id })}
             />
 
-            {/* Central Expansive Map & Human Command Docks */}
-            <div className="space-y-2.5 min-w-0">
+            {/* Central Deep-Ocean Map & Warm Paper Command Docks */}
+            <div className="space-y-3 min-w-0">
               <NovaCityMap
                 state={state}
                 selectedPlan={selectedPlan}
@@ -487,13 +478,13 @@ export default function App() {
               />
 
               {/* Human Approval Gate Strip */}
-              <div className="px-3.5 py-2.5 rounded-sm border border-white/[0.1] bg-[#070C17] flex flex-wrap items-center justify-between gap-2.5">
+              <div className="px-4 py-3 rounded-[18px] border border-black/[0.08] bg-[#FBF8F1] flex flex-wrap items-center justify-between gap-2.5">
                 <div className="min-w-0">
-                  <div className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-amber-300 flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5" />
+                  <div className="text-[10.5px] font-mono uppercase tracking-[0.1em] text-[#00254D] font-semibold flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#FA0E1C]" />
                     Human Approval Gate
                   </div>
-                  <div className="text-xs text-slate-300 mt-0.5">
+                  <div className="text-xs text-[#46423A] mt-0.5">
                     {awaitingApproval && latestPlan
                       ? `Plan v${latestPlan.version} (${latestPlan.evaluation?.score.total ?? '--'}/100) is PROPOSED and awaits operator sign-off.`
                       : readyToExecute
@@ -509,7 +500,7 @@ export default function App() {
                     type="button"
                     disabled={!awaitingApproval || isBusy}
                     onClick={handleApprove}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-sm bg-emerald-500 hover:bg-emerald-400 disabled:opacity-30 text-[#03140E] transition"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-30 text-white transition"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Approve Simulated Dispatch
@@ -518,7 +509,7 @@ export default function App() {
                     type="button"
                     disabled={!readyToExecute || isBusy}
                     onClick={handleExecute}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-sm bg-sky-500 hover:bg-sky-400 disabled:opacity-30 text-[#04101B] transition"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-full bg-[#00254D] hover:bg-[#05192C] disabled:opacity-30 text-white transition"
                   >
                     <Zap className="w-3.5 h-3.5" />
                     Simulate Execution
@@ -527,9 +518,9 @@ export default function App() {
               </div>
 
               {/* Crisis Escalation & Natural-Language Injection Strip */}
-              <div className="px-3.5 py-2.5 rounded-sm border border-white/[0.1] bg-[#070C17] space-y-2">
+              <div className="px-4 py-3 rounded-[18px] border border-black/[0.08] bg-[#FBF8F1] space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-red-300 flex items-center gap-1.5">
+                  <span className="text-[10.5px] font-mono uppercase tracking-[0.1em] text-[#B8000C] font-semibold flex items-center gap-1.5">
                     <Flame className="w-3.5 h-3.5" />
                     Crisis Escalation Injector
                   </span>
@@ -538,7 +529,7 @@ export default function App() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleInjectEvent({ event_type: 'bridge_blocked', target_id: 'B3' })}
-                      className="px-2 py-0.5 text-[10.5px] font-mono rounded-sm bg-red-950/35 hover:bg-red-900/45 border border-red-500/35 text-red-200 transition"
+                      className="px-2.5 py-1 text-[10.5px] font-mono rounded-full bg-[#FA0E1C]/10 hover:bg-[#FA0E1C]/20 border border-[#FA0E1C]/30 text-[#B8000C] font-medium transition"
                     >
                       + Block B3
                     </button>
@@ -546,7 +537,7 @@ export default function App() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleInjectEvent({ event_type: 'shelter_full', target_id: 'SH-RIVERSIDE' })}
-                      className="px-2 py-0.5 text-[10.5px] font-mono rounded-sm bg-amber-950/35 hover:bg-amber-900/45 border border-amber-500/35 text-amber-200 transition"
+                      className="px-2.5 py-1 text-[10.5px] font-mono rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-600/25 text-amber-900 font-medium transition"
                     >
                       + Riverside Full
                     </button>
@@ -554,7 +545,7 @@ export default function App() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleInjectEvent({ event_type: 'unit_unavailable', target_id: 'U-BOAT-1' })}
-                      className="px-2 py-0.5 text-[10.5px] font-mono rounded-sm bg-[#0E1626] hover:bg-[#162238] border border-white/[0.1] text-slate-200 transition"
+                      className="px-2.5 py-1 text-[10.5px] font-mono rounded-full bg-[#F4EFE4] hover:bg-[#EFE9DB] border border-black/10 text-[#1C1A17] transition"
                     >
                       + U-BOAT-1 Offline
                     </button>
@@ -562,7 +553,7 @@ export default function App() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleInjectEvent({ event_type: 'additional_incident', target_id: 'N22' })}
-                      className="px-2 py-0.5 text-[10.5px] font-mono rounded-sm bg-[#0E1626] hover:bg-[#162238] border border-white/[0.1] text-slate-200 transition"
+                      className="px-2.5 py-1 text-[10.5px] font-mono rounded-full bg-[#F4EFE4] hover:bg-[#EFE9DB] border border-black/10 text-[#1C1A17] transition"
                     >
                       + Surge Incident
                     </button>
@@ -575,30 +566,30 @@ export default function App() {
                     if (!nlInput.trim()) return;
                     handleInjectEvent({ event_type: 'natural_language', natural_language_text: nlInput });
                   }}
-                  className="flex gap-1.5"
+                  className="flex gap-2"
                 >
                   <input
                     type="text"
                     value={nlInput}
                     onChange={(e) => setNlInput(e.target.value)}
                     placeholder="Type crisis event (e.g. Bridge B3 is blocked and Riverside Shelter reached capacity)..."
-                    className="flex-1 px-2.5 py-1.5 text-xs bg-[#05080F] border border-white/[0.1] rounded-sm text-[#EAE8E3] placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+                    className="flex-1 px-3.5 py-1.5 text-xs bg-[#F4EFE4] border border-black/[0.12] rounded-full text-[#1C1A17] placeholder:text-[#6F6A5E] focus:outline-none focus:border-[#FA0E1C]"
                   />
                   <button
                     type="submit"
                     disabled={isBusy || !nlInput.trim()}
-                    className="px-3 py-1.5 text-xs font-semibold bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-[#05080F] rounded-sm inline-flex items-center gap-1 transition"
+                    className="px-4 py-1.5 text-xs font-semibold bg-[#FA0E1C] hover:bg-[#D90B17] disabled:opacity-40 text-white rounded-full inline-flex items-center gap-1.5 transition"
                   >
-                    <Send className="w-3.5 h-3.5" />
+                    <Send className="w-3 h-3" />
                     Inject &amp; Replan
                   </button>
                 </form>
               </div>
             </div>
 
-            {/* Right Contextual Intelligence Drawer */}
-            <div className="bg-[#070C17] border border-white/[0.1] rounded-sm overflow-hidden">
-              <div className="grid grid-cols-5 bg-[#090F1D] border-b border-white/[0.08] text-[10px] font-mono relative">
+            {/* Right Contextual Intelligence Console */}
+            <div className="bg-[#FBF8F1] border border-black/[0.08] rounded-[20px] overflow-hidden">
+              <div className="grid grid-cols-5 bg-[#F4EFE4]/70 border-b border-black/[0.07] text-[10px] font-mono relative">
                 {tabs.map((t) => {
                   const active = rightTab === t.id;
                   return (
@@ -607,14 +598,14 @@ export default function App() {
                       type="button"
                       onClick={() => setRightTab(t.id)}
                       className={`relative py-2.5 px-1 text-center transition ${
-                        active ? 'text-sky-300 bg-white/[0.03]' : 'text-slate-400 hover:text-slate-200'
+                        active ? 'text-[#1C1A17] font-semibold bg-[#FBF8F1]' : 'text-[#6F6A5E] hover:text-[#1C1A17]'
                       }`}
                     >
                       {t.label}
                       {active && (
                         <motion.div
                           layoutId="right-tab-underline"
-                          className="absolute bottom-0 left-0 right-0 h-[2px] bg-sky-400"
+                          className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#FA0E1C]"
                           transition={{ duration: 0.25, ease: SENTINEL_EASE }}
                         />
                       )}
@@ -623,7 +614,7 @@ export default function App() {
                 })}
               </div>
 
-              <div className="p-3 max-h-[750px] overflow-y-auto">
+              <div className="p-3.5 max-h-[750px] overflow-y-auto">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={rightTab}
@@ -678,10 +669,10 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-white/[0.07] bg-[#060A13] px-4 py-2 text-[10.5px] text-slate-500">
+      <footer className="border-t border-black/[0.08] bg-[#EFE9DB]/60 px-4 py-2.5 text-[10.5px] text-[#6F6A5E]">
         <div className="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5">
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-400/80" />
+            <ShieldAlert className="w-3.5 h-3.5 text-[#FA0E1C]" />
             Sentinel Prototype • Fictional Nova City crisis simulation; not an operational dispatch system.
           </span>
           <span className="inline-flex items-center gap-1.5 font-mono">

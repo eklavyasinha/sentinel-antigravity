@@ -34,7 +34,7 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
 }) => {
   if (!planVersions.length || !selectedPlan) {
     return (
-      <div className="p-5 text-center text-xs text-slate-400 border border-dashed border-white/[0.1] rounded-sm">
+      <div className="p-6 text-center text-xs text-[#6F6A5E] border border-dashed border-black/15 rounded-[16px]">
         No plan generated yet. Start Crisis Orchestration or Guided Demo to generate Plan v1 (Baseline) and Plan v2 (Constraint-Aware).
       </div>
     );
@@ -45,8 +45,8 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
   if (mode === 'diff') {
     if (planVersions.length < 2 || !diff) {
       return (
-        <div className="p-5 text-center text-xs text-slate-400 border border-dashed border-white/[0.1] rounded-sm">
-          At least two plan versions are required to display a plan diff.
+        <div className="p-6 text-center text-xs text-[#6F6A5E] border border-dashed border-black/15 rounded-[16px]">
+          At least two plan versions are required to inspect plan revisions.
         </div>
       );
     }
@@ -54,17 +54,17 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
     return (
       <div className="space-y-3.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-sky-300 flex items-center gap-1.5">
-            <GitCompare className="w-3.5 h-3.5" />
+          <span className="text-xs font-mono uppercase tracking-[0.08em] text-[#1C1A17] font-semibold flex items-center gap-1.5">
+            <GitCompare className="w-3.5 h-3.5 text-[#FA0E1C]" />
             Revision Diff • v{diff.from_version} → v{diff.to_version}
           </span>
           {planVersions.length >= 3 && (
-            <div className="flex border border-white/[0.12] rounded-sm overflow-hidden text-[10px] font-mono">
+            <div className="flex border border-black/10 rounded-full overflow-hidden text-[10px] font-mono bg-[#F4EFE4] p-0.5">
               <button
                 type="button"
                 onClick={() => onToggleCompareMode('baseline')}
-                className={`px-2 py-0.5 transition ${
-                  compareMode === 'baseline' ? 'bg-sky-400/20 text-sky-300' : 'bg-[#090F1D] text-slate-400'
+                className={`px-2.5 py-0.5 rounded-full transition ${
+                  compareMode === 'baseline' ? 'bg-[#1C1A17] text-white' : 'text-[#6F6A5E]'
                 }`}
               >
                 v1→v2
@@ -72,8 +72,8 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
               <button
                 type="button"
                 onClick={() => onToggleCompareMode('latest')}
-                className={`px-2 py-0.5 transition ${
-                  compareMode === 'latest' ? 'bg-sky-400/20 text-sky-300' : 'bg-[#090F1D] text-slate-400'
+                className={`px-2.5 py-0.5 rounded-full transition ${
+                  compareMode === 'latest' ? 'bg-[#1C1A17] text-white' : 'text-[#6F6A5E]'
                 }`}
               >
                 v{planVersions.length - 1}→v{planVersions.length}
@@ -82,71 +82,70 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
           )}
         </div>
 
-        {/* Score Transition Header */}
-        <div className="p-3 bg-[#070C17] border border-white/[0.1] rounded-sm flex items-center justify-between font-mono">
+        <div className="p-3.5 bg-[#F4EFE4] border border-black/[0.07] rounded-[16px] flex items-center justify-between font-mono">
           <div>
-            <div className="text-[10px] text-slate-500">FROM v{diff.from_version}</div>
-            <div className="text-base font-bold text-slate-300">{diff.from_score}/100</div>
+            <div className="text-[9.5px] text-[#6F6A5E]">FROM v{diff.from_version}</div>
+            <div className="text-base font-bold text-[#46423A]">{diff.from_score}/100</div>
           </div>
           <div className="text-center">
-            <div className="text-[9.5px] text-slate-500">SCORE DELTA</div>
-            <div className={`text-sm font-bold ${diff.score_delta >= 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
+            <div className="text-[9.5px] text-[#6F6A5E]">SCORE DELTA</div>
+            <div className={`text-sm font-bold ${diff.score_delta >= 0 ? 'text-emerald-700' : 'text-[#B8000C]'}`}>
               {diff.score_delta >= 0 ? '+' : ''}
               <AnimatedNumber value={diff.score_delta} decimals={1} />
             </div>
           </div>
           <div className="text-right">
-            <div className="text-[10px] text-slate-500">TO v{diff.to_version}</div>
-            <div className="text-base font-bold text-sky-300">{diff.to_score}/100</div>
+            <div className="text-[9.5px] text-[#6F6A5E]">TO v{diff.to_version}</div>
+            <div className="text-base font-bold text-[#1C1A17]">{diff.to_score}/100</div>
           </div>
         </div>
 
         <div className="grid grid-cols-4 gap-1.5 text-center font-mono">
-          <div className="p-2 rounded-sm bg-[#090F1D] border border-white/[0.08]">
-            <div className="text-[9px] text-slate-500">ROUTES</div>
-            <div className="text-sm font-bold text-sky-300">{diff.routes_changed_count}</div>
+          <div className="p-2 rounded-[12px] bg-[#F4EFE4] border border-black/[0.06]">
+            <div className="text-[9px] text-[#6F6A5E]">ROUTES</div>
+            <div className="text-sm font-bold text-[#00254D]">{diff.routes_changed_count}</div>
           </div>
-          <div className="p-2 rounded-sm bg-[#090F1D] border border-white/[0.08]">
-            <div className="text-[9px] text-slate-500">REALLOC</div>
-            <div className="text-sm font-bold text-amber-300">{diff.units_reallocated_count}</div>
+          <div className="p-2 rounded-[12px] bg-[#F4EFE4] border border-black/[0.06]">
+            <div className="text-[9px] text-[#6F6A5E]">REALLOC</div>
+            <div className="text-sm font-bold text-[#B8000C]">{diff.units_reallocated_count}</div>
           </div>
-          <div className="p-2 rounded-sm bg-[#090F1D] border border-white/[0.08]">
-            <div className="text-[9px] text-slate-500">SHELTER</div>
-            <div className="text-sm font-bold text-violet-300">{diff.shelters_changed_count}</div>
+          <div className="p-2 rounded-[12px] bg-[#F4EFE4] border border-black/[0.06]">
+            <div className="text-[9px] text-[#6F6A5E]">SHELTER</div>
+            <div className="text-sm font-bold text-amber-800">{diff.shelters_changed_count}</div>
           </div>
-          <div className="p-2 rounded-sm bg-[#090F1D] border border-white/[0.08]">
-            <div className="text-[9px] text-slate-500">KEPT ACT</div>
-            <div className="text-sm font-bold text-emerald-300">{diff.preserved_active_count}</div>
+          <div className="p-2 rounded-[12px] bg-[#F4EFE4] border border-black/[0.06]">
+            <div className="text-[9px] text-[#6F6A5E]">KEPT ACT</div>
+            <div className="text-sm font-bold text-emerald-700">{diff.preserved_active_count}</div>
           </div>
         </div>
 
-        <div className="space-y-1.5 max-h-[450px] overflow-y-auto pr-1">
+        <div className="space-y-2 max-h-[440px] overflow-y-auto pr-1">
           {diff.changes.map((chg, idx) => {
             const badgeColor =
               chg.change_type === 'unchanged'
-                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'
+                ? 'bg-emerald-500/15 text-emerald-800 border-emerald-600/25'
                 : chg.change_type === 'unit_reallocated' || chg.change_type === 'newly_covered'
-                  ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                  ? 'bg-[#FA0E1C]/12 text-[#B8000C] border-[#FA0E1C]/30'
                   : chg.change_type === 'shelter_changed'
-                    ? 'bg-violet-500/15 text-violet-300 border-violet-500/30'
-                    : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+                    ? 'bg-amber-500/15 text-amber-800 border-amber-600/25'
+                    : 'bg-[#00254D]/10 text-[#00254D] border-[#00254D]/25';
             return (
               <motion.div
                 key={chg.incident_id}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, delay: idx * 0.02, ease: SENTINEL_EASE }}
-                className="p-2.5 rounded-sm bg-[#090F1D] border border-white/[0.08] text-[11px]"
+                className="p-2.5 rounded-[14px] bg-[#F4EFE4]/60 border border-black/[0.07] text-[11px]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-semibold text-[#EAE8E3]">
+                  <span className="font-mono font-semibold text-[#1C1A17]">
                     {chg.incident_id} • {chg.incident_title}
                   </span>
-                  <span className={`px-1.5 py-0.5 rounded-sm border text-[9px] font-mono uppercase shrink-0 ${badgeColor}`}>
+                  <span className={`px-2 py-0.5 rounded-full border text-[8.5px] font-mono uppercase shrink-0 ${badgeColor}`}>
                     {chg.change_type.replace('_', ' ')}
                   </span>
                 </div>
-                <div className="text-slate-300 mt-1 leading-snug">{chg.reason}</div>
+                <div className="text-[#46423A] mt-1 leading-snug">{chg.reason}</div>
               </motion.div>
             );
           })}
@@ -157,25 +156,23 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
 
   return (
     <div className="space-y-3.5">
-      {/* Plan Version Switcher */}
+      {/* Pill Plan Version Selector */}
       <div className="flex flex-wrap items-center gap-1.5">
         {planVersions.map((pv) => {
           const isSelected = pv.plan_id === selectedPlan.plan_id;
-          const statusColor =
+          const activeClass =
             pv.status === 'ACTIVE'
-              ? 'text-emerald-300 border-emerald-500/40 bg-emerald-500/10'
-              : pv.status === 'PROPOSED'
-                ? 'text-sky-300 border-sky-400/40 bg-sky-500/10'
-                : pv.status === 'NEEDS_REVISION' || pv.strategy === 'baseline_greedy'
-                  ? 'text-amber-300 border-amber-500/35 bg-amber-500/10'
-                  : 'text-slate-300 border-white/[0.1] bg-[#090F1D]';
+              ? 'bg-emerald-700 text-white border-emerald-700'
+              : pv.status === 'NEEDS_REVISION' || pv.strategy === 'baseline_greedy'
+                ? 'bg-[#FA0E1C] text-white border-[#FA0E1C]'
+                : 'bg-[#1C1A17] text-white border-[#1C1A17]';
           return (
             <button
               key={pv.plan_id}
               type="button"
               onClick={() => onSelectPlanVersion(pv.version)}
-              className={`px-2.5 py-1 rounded-sm border text-[11px] font-mono transition ${
-                isSelected ? 'ring-1 ring-[#EAE8E3] ' + statusColor : statusColor + ' opacity-70 hover:opacity-100'
+              className={`px-3 py-1 rounded-full border text-[11px] font-mono transition ${
+                isSelected ? activeClass : 'bg-[#F4EFE4] border-black/10 text-[#46423A] hover:bg-[#EFE9DB]'
               }`}
             >
               v{pv.version} • {pv.evaluation ? `${pv.evaluation.score.total}/100` : pv.status}
@@ -184,25 +181,25 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
         })}
       </div>
 
-      {/* Evaluator Rubric Card */}
+      {/* Evaluator Rubric Summary */}
       {evalReport && (
-        <div className="p-3 bg-[#070C17] border border-white/[0.1] rounded-sm space-y-3">
+        <div className="p-3.5 bg-[#F4EFE4]/75 border border-black/[0.07] rounded-[16px] space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="text-[10.5px] font-mono uppercase tracking-[0.1em] text-slate-400">
+              <div className="text-[10.5px] font-mono uppercase tracking-[0.08em] text-[#6F6A5E]">
                 Plan v{selectedPlan.version} ({selectedPlan.strategy})
               </div>
-              <div className="text-xs font-medium text-[#EAE8E3] mt-0.5 leading-snug">{evalReport.summary}</div>
+              <div className="text-xs font-medium text-[#1C1A17] mt-0.5 leading-snug">{evalReport.summary}</div>
             </div>
             <div className="text-right shrink-0">
-              <div className="text-2xl font-mono font-bold text-[#EAE8E3]">
+              <div className="font-serif text-3xl font-medium text-[#1C1A17] leading-none">
                 <AnimatedNumber value={evalReport.score.total} decimals={1} />
               </div>
               <span
-                className={`inline-block px-1.5 py-0.5 text-[9px] font-mono font-bold rounded-sm ${
+                className={`inline-block mt-1 px-2 py-0.5 text-[9px] font-mono font-bold rounded-full ${
                   evalReport.verdict === 'APPROVED_PROPOSAL'
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    : 'bg-red-500/20 text-red-300 border border-red-500/40'
+                    ? 'bg-emerald-500/15 text-emerald-800 border border-emerald-600/30'
+                    : 'bg-[#FA0E1C]/12 text-[#B8000C] border border-[#FA0E1C]/35'
                 }`}
               >
                 {evalReport.verdict}
@@ -210,21 +207,20 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
             </div>
           </div>
 
-          {/* 6 Rubric Dimensions */}
           <div className="grid grid-cols-2 gap-2">
             {Object.entries(RUBRIC_MAX).map(([key, meta]) => {
               const val = Number((evalReport.score as unknown as Record<string, number>)[key] ?? 0);
               const pct = Math.min(100, Math.round((val / meta.max) * 100));
-              const barColor = pct >= 85 ? 'bg-emerald-400' : pct >= 60 ? 'bg-amber-400' : 'bg-red-400';
+              const barColor = pct >= 85 ? 'bg-emerald-600' : pct >= 60 ? 'bg-amber-500' : 'bg-[#FA0E1C]';
               return (
-                <div key={key} className="bg-[#0B1220] p-2 rounded-sm border border-white/[0.06]">
+                <div key={key} className="bg-[#FBF8F1] p-2 rounded-[10px] border border-black/[0.06]">
                   <div className="flex justify-between text-[10px] font-mono mb-1">
-                    <span className="text-slate-300">{meta.label}</span>
-                    <span className="text-[#EAE8E3] font-semibold">
+                    <span className="text-[#46423A]">{meta.label}</span>
+                    <span className="text-[#1C1A17] font-semibold">
                       {val}/{meta.max}
                     </span>
                   </div>
-                  <div className="h-1 bg-[#162133] rounded-full overflow-hidden">
+                  <div className="h-1 bg-black/[0.08] rounded-full overflow-hidden">
                     <motion.div
                       initial={{ width: 0 }}
                       animate={{ width: `${pct}%` }}
@@ -239,23 +235,23 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
 
           {evalReport.critiques.length > 0 && (
             <div className="space-y-1.5 pt-1">
-              <div className="text-[10px] font-mono uppercase text-amber-300 flex items-center gap-1">
+              <div className="text-[10px] font-mono uppercase text-[#B8000C] flex items-center gap-1 font-semibold">
                 <AlertTriangle className="w-3 h-3" />
                 Deterministic Critiques ({evalReport.critiques.length})
               </div>
               {evalReport.critiques.map((c, idx) => (
                 <div
                   key={`${c.code}-${idx}`}
-                  className={`p-2 rounded-sm border text-[11px] ${
+                  className={`p-2.5 rounded-[12px] border text-[11px] ${
                     c.severity === 'critical'
-                      ? 'bg-red-950/25 border-red-500/35 text-red-200'
-                      : 'bg-amber-950/25 border-amber-500/35 text-amber-200'
+                      ? 'bg-[#FA0E1C]/10 border-[#FA0E1C]/30 text-[#7A0912]'
+                      : 'bg-amber-500/12 border-amber-600/25 text-amber-950'
                   }`}
                 >
                   <div className="font-mono text-[10px] font-bold">{c.code}</div>
                   <div className="mt-0.5 leading-snug">{c.message}</div>
                   {c.recommendation && (
-                    <div className="mt-1 text-[10px] text-slate-300">Fix: {c.recommendation}</div>
+                    <div className="mt-1 text-[10px] opacity-85">Fix: {c.recommendation}</div>
                   )}
                 </div>
               ))}
@@ -265,7 +261,7 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
           {evalReport.passed_checks.length > 0 && (
             <div className="space-y-1 pt-1">
               {evalReport.passed_checks.map((chk, idx) => (
-                <div key={idx} className="flex items-center gap-1.5 text-[10.5px] text-emerald-300">
+                <div key={idx} className="flex items-center gap-1.5 text-[10.5px] text-emerald-800">
                   <CheckCircle2 className="w-3 h-3 shrink-0" />
                   <span>{chk}</span>
                 </div>
@@ -276,28 +272,28 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
       )}
 
       {/* Assignments Summary */}
-      <div className="p-2.5 bg-[#070C17] border border-white/[0.1] rounded-sm">
-        <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-          <ArrowRightLeft className="w-3 h-3 text-sky-400" />
+      <div className="p-3 bg-[#F4EFE4]/60 border border-black/[0.07] rounded-[16px]">
+        <div className="text-[10px] font-mono uppercase tracking-wider text-[#6F6A5E] mb-2 flex items-center gap-1.5">
+          <ArrowRightLeft className="w-3 h-3 text-[#FA0E1C]" />
           Plan v{selectedPlan.version} Assignments ({selectedPlan.assignments.length})
         </div>
         <div className="space-y-1 max-h-[210px] overflow-y-auto pr-1">
           {selectedPlan.assignments.map((a) => (
             <div
               key={a.assignment_id}
-              className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-sm text-[10.5px] font-mono border ${
+              className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[10px] text-[10.5px] font-mono border ${
                 a.status === 'INVALIDATED'
-                  ? 'bg-red-950/20 border-red-500/35 text-red-200'
+                  ? 'bg-[#FA0E1C]/10 border-[#FA0E1C]/30 text-[#7A0912]'
                   : a.status === 'ACTIVE' || a.status === 'COMPLETED'
-                    ? 'bg-emerald-950/15 border-emerald-500/25 text-emerald-200'
-                    : 'bg-[#0B1220] border-white/[0.06] text-slate-200'
+                    ? 'bg-emerald-500/10 border-emerald-600/25 text-emerald-900'
+                    : 'bg-[#FBF8F1] border-black/[0.06] text-[#1C1A17]'
               }`}
             >
               <span>
                 {a.incident_id} ← <strong>{a.unit_id}</strong>
                 {a.shelter_id ? ` → ${a.shelter_id}` : ''}
               </span>
-              <span className="text-[9.5px] text-slate-400">
+              <span className="text-[9.5px] opacity-75">
                 cost {a.route_to_incident.total_cost} • {a.status}
               </span>
             </div>
@@ -306,7 +302,7 @@ export const PlanEvaluatorPanel: React.FC<PlanEvaluatorPanelProps> = ({
       </div>
 
       {selectedPlan.approved_by && (
-        <div className="flex items-center gap-2 p-2.5 rounded-sm bg-emerald-950/20 border border-emerald-500/35 text-[11px] text-emerald-300 font-mono">
+        <div className="flex items-center gap-2 p-2.5 rounded-[12px] bg-emerald-500/12 border border-emerald-600/25 text-[11px] text-emerald-900 font-mono">
           <ShieldCheck className="w-4 h-4 shrink-0" />
           Authorized by {selectedPlan.approved_by}
         </div>

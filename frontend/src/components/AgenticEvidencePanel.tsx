@@ -66,61 +66,61 @@ export const AgenticEvidencePanel: React.FC<AgenticEvidencePanelProps> = ({ stat
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="p-2.5 bg-[#070C17] border border-white/[0.1] rounded-sm space-y-2">
+    <div className="space-y-3.5">
+      <div className="p-3 bg-[#F4EFE4]/75 border border-black/[0.07] rounded-[16px] space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-sky-300 flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5" />
+          <span className="text-[10.5px] font-mono uppercase tracking-[0.08em] text-[#1C1A17] font-semibold flex items-center gap-1.5">
+            <Shield className="w-3.5 h-3.5 text-[#FA0E1C]" />
             Why Sentinel Is Agentic
           </span>
-          <span className="text-[9.5px] font-mono text-slate-400">Mode: {state.execution_mode}</span>
+          <span className="text-[9.5px] font-mono text-[#6F6A5E]">Mode: {state.execution_mode}</span>
         </div>
 
-        <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
+        <div className="divide-y divide-black/[0.06] border-t border-black/[0.06]">
           {pillars.map((p) => (
             <div key={p.label} className="py-2 flex items-start gap-2 text-xs">
               {p.ready ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
               ) : (
-                <Clock className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                <Clock className="w-3.5 h-3.5 text-[#6F6A5E] shrink-0 mt-0.5" />
               )}
               <div>
-                <div className="font-semibold text-[11px] text-[#EAE8E3]">{p.label}</div>
-                <div className="text-[10.5px] text-slate-400 leading-snug">{p.detail}</div>
+                <div className="font-semibold text-[11px] text-[#1C1A17]">{p.label}</div>
+                <div className="text-[10.5px] text-[#46423A] leading-snug">{p.detail}</div>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="p-2.5 bg-[#070C17] border border-white/[0.1] rounded-sm space-y-2">
+      <div className="p-3 bg-[#F4EFE4]/75 border border-black/[0.07] rounded-[16px] space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-slate-300 flex items-center gap-1.5">
-            <Activity className="w-3.5 h-3.5 text-sky-400" />
+          <span className="text-[10.5px] font-mono uppercase tracking-[0.08em] text-[#1C1A17] font-semibold flex items-center gap-1.5">
+            <Activity className="w-3.5 h-3.5 text-[#00254D]" />
             Event History ({state.events.length})
           </span>
-          <Terminal className="w-3.5 h-3.5 text-slate-500" />
+          <Terminal className="w-3.5 h-3.5 text-[#6F6A5E]" />
         </div>
 
         <div className="space-y-1.5 max-h-[280px] overflow-y-auto pr-1">
           {[...state.events].reverse().map((evt) => {
             const sevClass =
               evt.severity === 'critical'
-                ? 'border-red-500/35 bg-red-950/20'
+                ? 'border-[#FA0E1C]/35 bg-[#FA0E1C]/10'
                 : evt.severity === 'warning'
-                  ? 'border-amber-500/35 bg-amber-950/20'
+                  ? 'border-amber-600/30 bg-amber-500/12'
                   : evt.severity === 'success'
-                    ? 'border-emerald-500/30 bg-emerald-950/15'
-                    : 'border-white/[0.08] bg-[#090F1D]';
+                    ? 'border-emerald-600/25 bg-emerald-500/10'
+                    : 'border-black/[0.07] bg-[#FBF8F1]';
             return (
-              <div key={evt.event_id} className={`p-2 rounded-sm border text-[11px] ${sevClass}`}>
+              <div key={evt.event_id} className={`p-2.5 rounded-[12px] border text-[11px] ${sevClass}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-[#EAE8E3]">{evt.title}</span>
-                  <span className="px-1.5 py-0.5 text-[9px] font-mono bg-[#05080F] text-slate-400 rounded-sm">
+                  <span className="font-semibold text-[#1C1A17]">{evt.title}</span>
+                  <span className="px-2 py-0.5 text-[9px] font-mono bg-black/[0.06] text-[#46423A] rounded-full">
                     {evt.category}
                   </span>
                 </div>
-                <div className="text-slate-300 text-[10.5px] mt-0.5 leading-snug">{evt.description}</div>
+                <div className="text-[#46423A] text-[10.5px] mt-0.5 leading-snug">{evt.description}</div>
               </div>
             );
           })}
