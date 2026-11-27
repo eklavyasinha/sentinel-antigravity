@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sentinel-crisis-command
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: SENTINEL_STORAGE_BACKEND
+        value: sqlite
+      - key: SENTINEL_SQLITE_PATH
+        value: /app/data/sentinel.db
+      - key: SENTINEL_LLM_MODEL
+        value: gemini-4-hydrogen
+      - key: GEMINI_API_KEY
+        sync: false

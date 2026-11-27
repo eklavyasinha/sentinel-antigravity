@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --sentinel-bg: #060a12;
+  --sentinel-surface: #0b111e;
+  --sentinel-panel: #111927;
+  --sentinel-border: #233248;
+  --sentinel-intel: #06b6d4;
+  --sentinel-amber: #f59e0b;
+  --sentinel-crimson: #ef4444;
+  --sentinel-emerald: #10b981;
+}
+
+body {
+  background-color: var(--sentinel-bg);
+  color: #e2e8f0;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080d17;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #233248;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334866;
+}
+
+/* SVG flow dashes for route & communication motion */
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.animate-route-flow {
+  stroke-dasharray: 8 6;
+  animation: route-flow 1.1s linear infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+.animate-ping-slow {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: pulse-ring 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-route-flow,
+  .animate-ping-slow {
+    animation: none !important;
+  }
+}
