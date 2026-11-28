@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: sentinel-crisis-command
+    name: sentinel-workspace
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile

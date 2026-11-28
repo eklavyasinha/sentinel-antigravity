@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Sentinel — Multi-Agent AI Workspace | AgentVerse 2026</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --ocean:  #05192C;
+    --ocean2: #00254D;
+    --sky:    #2B5E92;
+    --cream:  #F4EFE4;
+    --sand:   #EAE2D0;
+    --crimson:#FA0E1C;
+    --gold:   #C8A96E;
+    --text:   #1A1208;
+    --muted:  #5A503E;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: #111;
+    color: var(--cream);
+  }
+
+  /* ── Print: one slide per page ── */
+  @media print {
+    body { background: #fff; color: #000; }
+    .slide { page-break-after: always; break-after: page; height: 100vh; border: none; border-radius: 0; }
+    .nav-hint { display: none; }
+  }
+
+  /* ── Navigation hint ── */
+  .nav-hint {
+    position: fixed; bottom: 20px; right: 24px; z-index: 100;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: rgba(255,255,255,.45); background: rgba(0,0,0,.5);
+    padding: 6px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,.15);
+    pointer-events: none;
+  }
+
+  /* ── Slide container ── */
+  .deck { scroll-snap-type: y mandatory; overflow-y: scroll; height: 100vh; }
+  .slide {
+    scroll-snap-align: start;
+    min-height: 100vh;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 60px 80px;
+    position: relative; overflow: hidden;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+
+  /* ── Slide themes ── */
+  .slide-ocean { background: linear-gradient(160deg, var(--ocean) 0%, var(--ocean2) 50%, #001a3a 100%); }
+  .slide-cream  { background: var(--cream); color: var(--text); }
+  .slide-dark   { background: #0A0E17; }
+  .slide-mid    { background: linear-gradient(135deg, #0D1B2A 0%, #122540 100%); }
+
+  /* ── Typography ── */
+  .label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 16px;
+  }
+  h1 {
+    font-family: 'EB Garamond', serif;
+    font-size: clamp(48px, 7vw, 88px); font-weight: 600;
+    line-height: 1.0; margin-bottom: 24px;
+  }
+  h2 {
+    font-family: 'EB Garamond', serif;
+    font-size: clamp(32px, 4.5vw, 56px); font-weight: 500;
+    line-height: 1.1; margin-bottom: 20px;
+  }
+  h3 {
+    font-family: 'Inter', sans-serif;
+    font-size: 18px; font-weight: 600; margin-bottom: 10px;
+  }
+  p, li { font-size: 16px; line-height: 1.65; }
+  .lead { font-size: 20px; line-height: 1.6; color: rgba(244,239,228,.8); max-width: 700px; }
+  .sub  { font-size: 15px; line-height: 1.6; color: rgba(244,239,228,.65); }
+
+  /* ── Tagline / hero ── */
+  .hero-tagline {
+    font-family: 'EB Garamond', serif; font-style: italic;
+    font-size: clamp(18px, 2.5vw, 26px);
+    color: var(--gold); margin-bottom: 40px;
+  }
+  .pill {
+    display: inline-block;
+    background: rgba(200,169,110,.15); border: 1px solid rgba(200,169,110,.4);
+    color: var(--gold); border-radius: 30px;
+    font-size: 12px; font-family: 'JetBrains Mono', monospace;
+    padding: 5px 14px; margin: 4px;
+  }
+
+  /* ── Grid layouts ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+  /* ── Cards ── */
+  .card {
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 12px; padding: 24px;
+  }
+  .card-cream {
+    background: rgba(5,25,44,.07); border: 1px solid rgba(5,25,44,.18);
+    border-radius: 12px; padding: 22px;
+  }
+  .card-highlight {
+    background: linear-gradient(135deg, rgba(250,14,28,.12) 0%, rgba(250,14,28,.05) 100%);
+    border: 1px solid rgba(250,14,28,.35);
+    border-radius: 12px; padding: 24px;
+  }
+  .card-gold {
+    background: linear-gradient(135deg, rgba(200,169,110,.14) 0%, rgba(200,169,110,.05) 100%);
+    border: 1px solid rgba(200,169,110,.3);
+    border-radius: 12px; padding: 24px;
+  }
+
+  /* ── Agent badge ── */
+  .agent-badge {
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+    border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;
+  }
+  .agent-icon {
+    width: 36px; height: 36px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .agent-name { font-weight: 600; font-size: 14px; }
+  .agent-desc { font-size: 12px; color: rgba(244,239,228,.55); }
+
+  /* ── Architecture diagram ── */
+  .arch {
+    font-family: 'JetBrains Mono', monospace; font-size: 13px;
+    line-height: 2.1; color: rgba(244,239,228,.82);
+    background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08);
+    border-radius: 10px; padding: 28px 32px;
+  }
+  .arch .hi { color: var(--gold); }
+  .arch .dim { color: rgba(244,239,228,.38); }
+  .arch .red { color: var(--crimson); }
+
+  /* ── Score bar ── */
+  .bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .bar-label { font-size: 13px; width: 190px; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 8px; background: rgba(255,255,255,.1); border-radius: 4px; overflow: hidden; }
+  .bar-fill  { height: 100%; border-radius: 4px; background: var(--gold); }
+
+  /* ── Code block ── */
+  .code {
+    font-family: 'JetBrains Mono', monospace; font-size: 13px;
+    background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.1);
+    border-radius: 8px; padding: 20px 24px; line-height: 1.8;
+    color: rgba(244,239,228,.85);
+  }
+  .code .kw  { color: #79b8ff; }
+  .code .str { color: #9ecbff; }
+  .code .cmt { color: rgba(244,239,228,.38); }
+  .code .fn  { color: #b8f4b8; }
+
+  /* ── Checklist ── */
+  .check { display: flex; gap: 12px; margin-bottom: 10px; align-items: flex-start; }
+  .check-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .check-text { font-size: 15px; line-height: 1.5; }
+
+  /* ── Gradient text ── */
+  .text-gradient {
+    background: linear-gradient(90deg, #C8A96E 0%, #E8C98E 50%, #C8A96E 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  /* ── Decorative orb ── */
+  .orb {
+    position: absolute; border-radius: 50%;
+    filter: blur(80px); pointer-events: none; opacity: .35;
+  }
+
+  /* ── Slide number ── */
+  .slide-num {
+    position: absolute; bottom: 24px; left: 80px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: rgba(244,239,228,.3);
+  }
+
+  /* ── Divider ── */
+  .divider {
+    height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    margin: 24px 0; opacity: .4;
+  }
+
+  /* ── URL badge ── */
+  .url-badge {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace; font-size: 14px;
+    color: var(--gold); border: 1px solid rgba(200,169,110,.5);
+    border-radius: 6px; padding: 6px 16px; margin-top: 8px;
+  }
+
+  /* ── Sector header ── */
+  .sector {
+    display: flex; align-items: center; gap: 16px; margin-bottom: 32px;
+  }
+  .sector-line {
+    flex: 1; height: 1px;
+    background: linear-gradient(90deg, rgba(200,169,110,.5), transparent);
+  }
+</style>
+</head>
+<body>
+<div class="nav-hint">Scroll or ↑↓ to navigate &nbsp;·&nbsp; Ctrl+P / ⌘P to export PDF</div>
+
+<div class="deck">
+
+<!-- ══════════════════════════════════════════
+     SLIDE 1 — COVER
+══════════════════════════════════════════ -->
+<div class="slide slide-ocean">
+  <div class="orb" style="width:600px;height:600px;right:-150px;top:-200px;background:radial-gradient(var(--sky),transparent)"></div>
+  <div class="orb" style="width:400px;height:400px;left:-100px;bottom:-150px;background:radial-gradient(var(--ocean2),var(--crimson),transparent)"></div>
+
+  <div class="label">PS10 · AgentVerse: The Multi-Agent Challenge · 2026</div>
+
+  <h1 class="text-gradient">Sentinel</h1>
+  <p class="hero-tagline">General-Purpose Multi-Agent AI Workspace</p>
+
+  <p class="lead" style="margin-bottom:36px">
+    A unified AI workspace where users delegate complex tasks to a dynamically coordinated team
+    of specialized AI agents — with real orchestration, tool use, shared memory, and transparent reasoning.
+  </p>
+
+  <div>
+    <span class="pill">Multi-Agent Orchestration</span>
+    <span class="pill">10 Specialist Agents</span>
+    <span class="pill">BM25 RAG</span>
+    <span class="pill">Tool Execution</span>
+    <span class="pill">SSE Streaming</span>
+    <span class="pill">Agent Builder</span>
+  </div>
+
+  <div style="margin-top:48px;display:flex;gap:32px">
+    <div>
+      <div style="font-size:32px;font-weight:700;font-family:'EB Garamond',serif">10</div>
+      <div class="sub">Specialist Agents</div>
+    </div>
+    <div>
+      <div style="font-size:32px;font-weight:700;font-family:'EB Garamond',serif">9</div>
+      <div class="sub">Callable Tools</div>
+    </div>
+    <div>
+      <div style="font-size:32px;font-weight:700;font-family:'EB Garamond',serif">8</div>
+      <div class="sub">Gemini Models</div>
+    </div>
+    <div>
+      <div style="font-size:32px;font-weight:700;font-family:'EB Garamond',serif">∞</div>
+      <div class="sub">Custom Agents</div>
+    </div>
+  </div>
+
+  <div class="slide-num">01 / 12</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SLIDE 2 — PROBLEM
+══════════════════════════════════════════ -->
+<div class="slide slide-cream">
+  <div class="label" style="color:var(--muted)">The Problem</div>
+  <h2 style="color:var(--ocean)">Today's AI tools don't collaborate.<br/>They just chat.</h2>
+  <div class="divider"></div>
+  <div class="grid-2" style="margin-top:8px">
+    <div class="card-cream">
+      <h3 style="color:var(--ocean)">❌ Single-Agent Bottleneck</h3>
+      <p style="color:var(--muted);margin-top:8px">One model handles every task — coding, research, writing, analysis — without specialization, role boundaries, or parallel execution.</p>
+    </div>
+    <div class="card-cream">
+      <h3 style="color:var(--ocean)">❌ No Real Delegation</h3>
+      <p style="color:var(--muted);margin-top:8px">Existing "multi-agent" products are mostly marketing. Tasks aren't truly delegated; there's no handoff, no shared context, no measurable coordination.</p>
+    </div>
+    <div class="card-cream">
+      <h3 style="color:var(--ocean)">❌ Opaque Reasoning</h3>
+      <p style="color:var(--muted);margin-top:8px">Users can't see which agent ran what, what tools were called, what was retrieved, or why a decision was made.</p>
+    </div>
+    <div class="card-cream">
+      <h3 style="color:var(--ocean)">❌ No Composability</h3>
+      <p style="color:var(--muted);margin-top:8px">You can't build your own agents with custom personas, instruction sets, and tool permissions within a shared workspace.</p>
+    </div>
+  </div>
+  <div class="slide-num" style="color:var(--muted)">02 / 12</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SLIDE 3 — SOLUTION
+══════════════════════════════════════════ -->
+<div class="slide slide-mid">
+  <div class="orb" style="width:500px;height:500px;right:-80px;top:-80px;background:radial-gradient(rgba(200,169,110,.3),transparent)"></div>
+
+  <div class="label">The Solution</div>
+  <h2>Sentinel is a genuine<br/><span class="text-gradient">multi-agent workspace</span></h2>
+
+  <div style="margin-top:24px" class="grid-2">
+    <div>
+      <div class="check">
+        <div class="check-icon">🧠</div>
+        <div class="check-text"><strong>Intelligent Orchestration</strong> — Natural-language requests are classified, decomposed into sub-tasks, and routed to the right specialists automatically.</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">🤝</div>
+        <div class="check-text"><strong>Real Agent Handoffs</strong> — Each agent produces structured output that becomes shared context for the next agent in the pipeline.</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">🔧</div>
+        <div class="check-text"><strong>Actual Tool Execution</strong> — Agents invoke calculators, CSV analyzers, JSON formatters, BM25 knowledge search, Python sandbox, and more.</div>
+      </div>
+    </div>
+    <div>
+      <div class="check">
+        <div class="check-icon">🔍</div>
+        <div class="check-text"><strong>BM25 RAG</strong> — Every agent query retrieves the most relevant knowledge chunks before generating a response.</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">🏗️</div>
+        <div class="check-text"><strong>Agent Builder</strong> — Users create custom agents with names, personas, instruction sets, and selected tool permissions.</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">📊</div>
+        <div class="check-text"><strong>Full Transparency</strong> — Every tool call, agent invocation, handoff, artifact, and memory item is visible in the Activity panel.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-num">03 / 12</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SLIDE 4 — ARCHITECTURE
+══════════════════════════════════════════ -->
+<div class="slide slide-dark">
+  <div class="label">System Architecture</div>
+  <h2 style="margin-bottom:28px">How Sentinel works</h2>
+
+  <div class="arch">
+<span class="dim">┌─────────────────────────────────────────────────────────────────┐</span>
+<span class="dim">│</span>  <span class="hi">USER REQUEST</span>  <span class="dim">"Research quantum computing and write a summary report"</span>  <span class="dim">│</span>
+<span class="dim">└───────────────────────────────────┬─────────────────────────────┘</span>
+                                    <span class="dim">│ classify()</span>
+                                    <span class="dim">▼</span>
+<span class="dim">┌─────────────────────────────────────────────────────────────────┐</span>
+<span class="dim">│</span>              <span class="red">ORCHESTRATOR</span>  <span class="hi">WorkspaceOrchestrator</span>                     <span class="dim">│</span>
+<span class="dim">│</span>   stage_1: [<span class="hi">researcher</span>, <span class="hi">knowledge_base</span>]  ── parallel execution ──   <span class="dim">│</span>
+<span class="dim">│</span>   stage_2: [<span class="hi">writer</span>]  ←── receives handoff context ──────────────   <span class="dim">│</span>
+<span class="dim">│</span>   stage_3: [<span class="hi">reviewer</span>]  ←── evaluates final draft ─────────────   <span class="dim">│</span>
+<span class="dim">└──────┬───────────┬──────────────────────────────────────────────┘</span>
+       <span class="dim">│</span>           <span class="dim">│</span>  shared_context = {handoffs, artifacts, memory}
+       <span class="dim">▼</span>           <span class="dim">▼</span>
+<span class="dim">┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐</span>
+<span class="dim">│</span> <span class="hi">Agent A</span>  <span class="dim">│</span>  <span class="dim">│</span> <span class="hi">Agent B</span>  <span class="dim">│</span>  <span class="dim">│</span> <span class="hi">Agent C</span>  <span class="dim">│</span>  <span class="dim">│</span> <span class="hi">Agent D</span>  <span class="dim">│</span>
+<span class="dim">│</span> RAG ctx  <span class="dim">│</span>  <span class="dim">│</span> RAG ctx  <span class="dim">│</span>  <span class="dim">│</span> handoff  <span class="dim">│</span>  <span class="dim">│</span> handoff  <span class="dim">│</span>
+<span class="dim">│</span> + tools  <span class="dim">│</span>  <span class="dim">│</span> + tools  <span class="dim">│</span>  <span class="dim">│</span> + tools  <span class="dim">│</span>  <span class="dim">│</span> + tools  <span class="dim">│</span>
+<span class="dim">└──────────┘  └──────────┘  └──────────┘  └──────────┘</span>
+       <span class="dim">│ BM25 RAG  ·  ToolExecutor  ·  SharedMemory  ·  SQLite</span>
+  </div>
+
+  <div class="slide-num">04 / 12</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SLIDE 5 — AGENTS ROSTER
+══════════════════════════════════════════ -->
+<div class="slide slide-mid">
+  <div class="label">The Agent Team</div>
+  <h2 style="margin-bottom:28px">10 Built-in Specialist Agents</h2>
+
+  <div class="grid-2">
+    <div>
+      <div class="agent-badge">
+        <div class="agent-icon" style="background:rgba(43,94,146,.4)">🔭</div>
+        <div><div class="agent-name">Researcher</div><div class="agent-desc">Web research synthesis · knowledge retrieval · citation</div></div>
+      </div>
+      <div class="agent-badge">
+        <div class="agent-icon" style="background:rgba(70,170,80,.2)">💻</div>
+        <div><div class="agent-name">Code Assistant</div><div class="agent-desc">Code generation · review · debugging · Python sandbox</div></div>
+      </div>
+      <div class="agent-badge">
+        <div class="agent-icon" style="background:rgba(200,100,20,.25)">✍️</div>
+        <div><div class="agent-name">Writer</div><div class="agent-desc">Long-form writing · copy · editing · structured docs</div></div>
+      </div>
+      <div class="agent-badge">
+        <div class="agent-icon" style="background:rgba(150,50,200,.25)">📊</div>
+        <div><div class="agent-name">Data Analyst</div><div class="agent-desc">CSV analysis · statistics · insight extraction</div></div>
+      </div>
+      <div class="agent-badge">
+        <div class="agent-icon" style="background:rgba(200,169,110,.2)">🗺️</div>
+        <div><div class="agent-name">Planner</div><div class="agent-desc">Multi-step planning · scheduling · task decomposition</div></div>
+      </div>
+    </div>
+    <div>
+      <div class="agent-badge">
+        <div class="agent-icon" style="background:rgba(250,14,28,.18)">⚖️</div>
+        <div><div class="agent-name">Reviewer</div><div class="agent-desc">Quality evaluation · critique · improvement suggestions</div></div>
+      </div>
+      <div class="agent-badge">
+        <div class="agent-icon" style="background:rgba(43,94,146,.35)">🎨</div>
+        <div><div class="agent-name">Creative Director</div><div class="agent-desc">Concepts · branding · ideation · storytelling</div></div>
+      </div>
+      <div class="agent-badge">
+        <div class="agent-icon" style="background:rgba(10,120,200,.25)">🤝</div>
+        <div><div class="agent-name">Customer Success</div><div class="agent-desc">Communication · support · user empathy</div></div>
+      </div>
+      <div class="agent-badge">
+        <div class="agent-icon" style="background:rgba(50,160,100,.2)">📚</div>
+        <div><div class="agent-name">Knowledge Base</div><div class="agent-desc">RAG retrieval · document Q&amp;A · summarisation</div></div>
+      </div>
+      <div class="agent-badge">
+        <div class="agent-icon" style="background:rgba(100,100,220,.25)">🌐</div>
+        <div><div class="agent-name">General Assistant</div><div class="agent-desc">Broad tasks · triage · simple queries</div></div>
+      </div>
+    </div>
+  </div>
+  <p class="sub" style="margin-top:16px">+ Unlimited custom agents via the Agent Builder</p>
+
+  <div class="slide-num">05 / 12</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SLIDE 6 — TOOLS
+══════════════════════════════════════════ -->
+<div class="slide slide-ocean">
+  <div class="orb" style="width:450px;height:450px;right:-80px;bottom:-80px;background:radial-gradient(rgba(43,94,146,.5),transparent)"></div>
+
+  <div class="label">Tool Execution Layer</div>
+  <h2>Agents use real, callable tools</h2>
+
+  <div class="grid-3" style="margin-top:28px">
+    <div class="card">
+      <div style="font-size:28px;margin-bottom:12px">🧮</div>
+      <h3>Calculator</h3>
+      <p class="sub">Safe math expression evaluator. Agents compute values without hallucinating numbers.</p>
+    </div>
+    <div class="card">
+      <div style="font-size:28px;margin-bottom:12px">📄</div>
+      <h3>Text Stats</h3>
+      <p class="sub">Word count, readability score, character frequency — agents assess their own outputs.</p>
+    </div>
+    <div class="card">
+      <div style="font-size:28px;margin-bottom:12px">🗂️</div>
+      <h3>JSON Formatter</h3>
+      <p class="sub">Validates and pretty-prints JSON. Used by agents processing structured data outputs.</p>
+    </div>
+    <div class="card">
+      <div style="font-size:28px;margin-bottom:12px">📊</div>
+      <h3>CSV Analyzer</h3>
+      <p class="sub">Parses uploaded CSV files: row count, columns, numeric summary, missing values.</p>
+    </div>
+    <div class="card">
+      <div style="font-size:28px;margin-bottom:12px">🔍</div>
+      <h3>Knowledge Search</h3>
+      <p class="sub">BM25 retrieval over 6 workspace knowledge documents (or user-uploaded files).</p>
+    </div>
+    <div class="card">
+      <div style="font-size:28px;margin-bottom:12px">📦</div>
+      <h3>Create Artifact</h3>
+      <p class="sub">Agents save structured outputs (reports, plans, code) as persistent workspace artifacts.</p>
+    </div>
+  </div>
+
+  <p class="sub" style="margin-top:20px">+ <strong>Python Sandbox</strong> (opt-in) &nbsp;·&nbsp; <strong>Web Search</strong> (Tavily/Serper key) &nbsp;·&nbsp; <strong>Read Attached File</strong></p>
+
+  <div class="slide-num">06 / 12</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SLIDE 7 — MULTI-AGENT FLOW DEMO
+══════════════════════════════════════════ -->
+<div class="slide slide-dark">
+  <div class="label">Live Orchestration Flow</div>
+  <h2 style="margin-bottom:28px">What happens when you send a complex request</h2>
+
+  <div class="grid-2" style="gap:40px;align-items:start">
+    <div>
+      <div class="code">
+<span class="cmt"># User types in the workspace:</span>
+<span class="str">"Research the top AI frameworks in 2026,
+ analyze trends, and write a report
+ with an executive summary."</span>
+
+<span class="cmt">─── Orchestrator classifies ─────────────</span>
+<span class="kw">task_type</span> = <span class="str">"multi_agent"</span>
+<span class="kw">stages</span> = [
+  [<span class="str">"researcher"</span>, <span class="str">"knowledge_base"</span>],  <span class="cmt"># parallel</span>
+  [<span class="str">"data_analyst"</span>],               <span class="cmt"># handoff</span>
+  [<span class="str">"writer"</span>],                       <span class="cmt"># handoff</span>
+  [<span class="str">"reviewer"</span>],                     <span class="cmt"># evaluate</span>
+]
+
+<span class="cmt">─── Each agent ──────────────────────────</span>
+<span class="fn">rag_context</span> = retriever.search(query, k=3)
+<span class="fn">tool_result</span> = tools.execute(<span class="str">"knowledge_search"</span>)
+<span class="fn">response</span>    = llm.generate(prompt + ctx)
+<span class="fn">handoff</span>     = shared_context.append(response)
+      </div>
+    </div>
+    <div>
+      <div style="margin-bottom:16px">
+        <div class="bar-row"><span class="bar-label">📡 Classification</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div>
+        <div class="bar-row"><span class="bar-label">🔭 Researcher</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div></div>
+        <div class="bar-row"><span class="bar-label">📚 Knowledge Base</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div></div>
+        <div class="bar-row"><span class="bar-label">📊 Data Analyst</span><div class="bar-track"><div class="bar-fill" style="width:75%;background:var(--sky)"></div></div></div>
+        <div class="bar-row"><span class="bar-label">✍️ Writer</span><div class="bar-track"><div class="bar-fill" style="width:90%;background:var(--sky)"></div></div></div>
+        <div class="bar-row"><span class="bar-label">⚖️ Reviewer</span><div class="bar-track"><div class="bar-fill" style="width:70%;background:var(--crimson)"></div></div></div>
+      </div>
+      <div class="card" style="font-size:14px;line-height:1.7">
+        <strong>Output:</strong> Structured report artifact saved to workspace,<br/>
+        full activity trace with per-agent tool calls,<br/>
+        handoff summaries visible in the Context Panel.
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-num">07 / 12</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SLIDE 8 — KEY FEATURES
+══════════════════════════════════════════ -->
+<div class="slide slide-mid">
+  <div class="label">Key Features</div>
+  <h2 style="margin-bottom:28px">Everything that makes Sentinel real</h2>
+
+  <div class="grid-2">
+    <div class="card-gold">
+      <h3>💬 Conversational Interface</h3>
+      <p class="sub" style="margin-top:8px">Multi-turn chat with SSE streaming, per-conversation agent assignment, model switching, file attachment, copy &amp; download.</p>
+    </div>
+    <div class="card-gold">
+      <h3>🗃️ Shared Memory &amp; Artifacts</h3>
+      <p class="sub" style="margin-top:8px">SQLite-persisted conversation history, memory items, and artifacts. Agents reference prior results as shared context.</p>
+    </div>
+    <div class="card-gold">
+      <h3>🏗️ Agent Builder</h3>
+      <p class="sub" style="margin-top:8px">Create agents with custom name, persona, system prompt, and selected tool permissions. Agents immediately appear in the roster.</p>
+    </div>
+    <div class="card-gold">
+      <h3>🤖 8 Gemini Models</h3>
+      <p class="sub" style="margin-top:8px">Gemini 4 Hydrogen · Neon · Argon · Carbon · Gemini 3.8 Flash · 3.5 Flash Lite · 2.5 Flash · 2.5 Pro. Per-request model selection.</p>
+    </div>
+    <div class="card-gold">
+      <h3>📁 File Upload &amp; RAG</h3>
+      <p class="sub" style="margin-top:8px">Upload text/CSV files. BM25 retriever indexes them and surfaces relevant chunks in every agent response.</p>
+    </div>
+    <div class="card-gold">
+      <h3>🔁 Honest Mode Flags</h3>
+      <p class="sub" style="margin-top:8px">RULES (no key) · HYBRID (Gemini live) · REPLAY. Never fakes AI responses. Deterministic fallbacks are clearly labelled.</p>
+    </div>
+  </div>
+
+  <div class="slide-num">08 / 12</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SLIDE 9 — HACKATHON REQUIREMENTS
+══════════════════════════════════════════ -->
+<div class="slide slide-cream">
+  <div class="label" style="color:var(--muted)">PS10 Hackathon Requirements — Mapping</div>
+  <h2 style="color:var(--ocean);margin-bottom:28px">Every criterion, satisfied</h2>
+
+  <div class="grid-2">
+    <div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>Multi-agent architecture</strong> — 10+ specialized agents with distinct responsibilities, roles, and instruction sets</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>Central orchestrator</strong> — <code>WorkspaceOrchestrator</code> classifies requests, decomposes into stages, delegates and aggregates results</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>Agent communication</strong> — Structured handoff objects passed between pipeline stages as shared_context</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>Shared memory</strong> — SQLite-backed conversation history, memory items, artifacts shared across agents in a session</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>Tool use</strong> — 9 real callable tools; agents invoke them during task execution</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>Planning &amp; execution</strong> — Orchestrator builds a staged execution plan per request type</div>
+      </div>
+    </div>
+    <div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>Evaluation</strong> — Reviewer agent assesses quality and surfaces weaknesses in final output</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>Improvement loop</strong> — Reviewer feedback is included in subsequent agent context, enabling revision</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>RAG</strong> — BM25 retriever over 6 workspace knowledge docs + user uploads; every agent call retrieves top-3 chunks</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>Human-in-the-loop</strong> — Approval gate on destructive tools (python_sandbox, web_search) via tool permission flags</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>Streaming UI</strong> — SSE event stream (<code>/api/chat/stream</code>) delivers token-by-token responses to the browser</div>
+      </div>
+      <div class="check">
+        <div class="check-icon">✅</div>
+        <div class="check-text" style="color:var(--text)"><strong>Agent configurability</strong> — Agent Builder for custom persona, instructions, tools; full CRUD API</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-num" style="color:var(--muted)">09 / 12</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SLIDE 10 — TECH STACK
+══════════════════════════════════════════ -->
+<div class="slide slide-dark">
+  <div class="label">Technology Stack</div>
+  <h2 style="margin-bottom:28px">Built on proven, production-grade foundations</h2>
+
+  <div class="grid-2" style="gap:36px">
+    <div>
+      <div class="sector">
+        <span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);font-family:'JetBrains Mono',monospace">Backend</span>
+        <div class="sector-line"></div>
+      </div>
+      <div class="agent-badge" style="margin-bottom:8px"><div class="agent-icon" style="background:rgba(43,94,146,.3);font-size:14px">🐍</div><div><div class="agent-name">Python 3.12 · FastAPI 0.165</div><div class="agent-desc">Async REST API with Pydantic 2.14 validation</div></div></div>
+      <div class="agent-badge" style="margin-bottom:8px"><div class="agent-icon" style="background:rgba(70,170,80,.2);font-size:14px">🤖</div><div><div class="agent-name">google-genai 3.6.1 (Python SDK)</div><div class="agent-desc">Gemini 4/3.8/3.5/2.5 models · HttpOptions timeout</div></div></div>
+      <div class="agent-badge" style="margin-bottom:8px"><div class="agent-icon" style="background:rgba(200,169,110,.2);font-size:14px">🗄️</div><div><div class="agent-name">SQLite · concurrent.futures</div><div class="agent-desc">Persistent storage · parallel agent ThreadPoolExecutor</div></div></div>
+      <div class="agent-badge"><div class="agent-icon" style="background:rgba(150,50,200,.2);font-size:14px">📡</div><div><div class="agent-name">SSE Streaming · BM25 RAG</div><div class="agent-desc">Server-Sent Events for real-time streaming responses</div></div></div>
+    </div>
+    <div>
+      <div class="sector">
+        <span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);font-family:'JetBrains Mono',monospace">Frontend</span>
+        <div class="sector-line"></div>
+      </div>
+      <div class="agent-badge" style="margin-bottom:8px"><div class="agent-icon" style="background:rgba(43,94,146,.35);font-size:14px">⚛️</div><div><div class="agent-name">React 18 · TypeScript 5.6 · Vite 6</div><div class="agent-desc">Component architecture · fast HMR build</div></div></div>
+      <div class="agent-badge" style="margin-bottom:8px"><div class="agent-icon" style="background:rgba(10,120,200,.25);font-size:14px">🎨</div><div><div class="agent-name">Tailwind CSS 3.4 · Framer Motion 11</div><div class="agent-desc">Design system · animation primitives · scroll-linked effects</div></div></div>
+      <div class="agent-badge" style="margin-bottom:8px"><div class="agent-icon" style="background:rgba(200,100,20,.25);font-size:14px">🖋️</div><div><div class="agent-name">EB Garamond · Inter · JetBrains Mono</div><div class="agent-desc">Editorial typography system</div></div></div>
+      <div class="agent-badge"><div class="agent-icon" style="background:rgba(50,160,100,.2);font-size:14px">☁️</div><div><div class="agent-name">Docker · Render (render.yaml)</div><div class="agent-desc">Multi-stage Docker build · one-click cloud deployment</div></div></div>
+    </div>
+  </div>
+
+  <div class="slide-num">10 / 12</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SLIDE 11 — DEMO / HOW TO RUN
+══════════════════════════════════════════ -->
+<div class="slide slide-mid">
+  <div class="label">Running the Demo</div>
+  <h2 style="margin-bottom:28px">Up and running in 60 seconds</h2>
+
+  <div class="grid-2" style="gap:36px">
+    <div>
+      <div class="code">
+<span class="cmt"># Clone and setup</span>
+<span class="kw">git</span> clone https://github.com/EklavyaSinha/sentinel-antigravity
+<span class="kw">cd</span> sentinel-antigravity
+
+<span class="cmt"># Install dependencies</span>
+<span class="kw">python</span> -m venv .venv &amp;&amp; source .venv/bin/activate
+<span class="kw">pip</span> install -r backend/requirements.txt
+<span class="kw">npm</span> --prefix frontend install
+
+<span class="cmt"># Build frontend</span>
+<span class="kw">npm</span> --prefix frontend run build
+
+<span class="cmt"># Run (RULES mode — no key needed)</span>
+<span class="kw">./run.sh</span>
+<span class="cmt"># → http://127.0.0.1:8000</span>
+
+<span class="cmt"># Run with live Gemini (HYBRID mode)</span>
+<span class="kw">GEMINI_API_KEY</span>=your_key ./run.sh
+      </div>
+    </div>
+    <div>
+      <div style="margin-bottom:20px">
+        <h3 style="margin-bottom:14px">Try these demo prompts:</h3>
+        <div class="card" style="margin-bottom:12px;font-size:14px">
+          💬 <em>"Research the latest advances in LLM reasoning and write a 500-word summary"</em>
+          <div class="agent-desc" style="margin-top:4px">→ Routes to: Researcher + Writer + Reviewer</div>
+        </div>
+        <div class="card" style="margin-bottom:12px;font-size:14px">
+          💬 <em>"Analyze this CSV and give me statistical insights"</em> [attach file]
+          <div class="agent-desc" style="margin-top:4px">→ Routes to: Data Analyst + CSV Analyzer tool</div>
+        </div>
+        <div class="card" style="margin-bottom:12px;font-size:14px">
+          💬 <em>"Write Python code for a binary search tree with tests"</em>
+          <div class="agent-desc" style="margin-top:4px">→ Routes to: Code Assistant + Python Sandbox</div>
+        </div>
+        <div class="card" style="font-size:14px">
+          💬 <em>"Create a 30-day product launch plan"</em>
+          <div class="agent-desc" style="margin-top:4px">→ Routes to: Planner + Reviewer (saves artifact)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-num">11 / 12</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SLIDE 12 — CLOSING
+══════════════════════════════════════════ -->
+<div class="slide slide-ocean" style="text-align:center;align-items:center">
+  <div class="orb" style="width:700px;height:700px;top:50%;left:50%;transform:translate(-50%,-50%);background:radial-gradient(rgba(43,94,146,.4),transparent)"></div>
+
+  <div class="label" style="text-align:center">AgentVerse PS10 · 2026</div>
+  <h1 class="text-gradient" style="font-size:clamp(56px,9vw,110px)">Sentinel</h1>
+  <p class="hero-tagline">Where agents think, collaborate, and deliver.</p>
+
+  <div class="divider" style="width:200px;margin:24px auto"></div>
+
+  <p class="lead" style="text-align:center;margin-bottom:36px">
+    A genuine multi-agent AI workspace — not a demo,<br/>
+    not a wrapper. Agents that actually work together.
+  </p>
+
+  <div style="display:flex;gap:24px;justify-content:center;flex-wrap:wrap;margin-bottom:40px">
+    <div>
+      <div class="url-badge">🌐 Live Demo</div>
+      <div class="sub" style="text-align:center;margin-top:6px">sentinel-workspace.onrender.com</div>
+    </div>
+    <div>
+      <div class="url-badge">📦 Source Code</div>
+      <div class="sub" style="text-align:center;margin-top:6px">github.com/EklavyaSinha/sentinel-antigravity</div>
+    </div>
+  </div>
+
+  <div>
+    <span class="pill">FastAPI</span>
+    <span class="pill">React</span>
+    <span class="pill">Gemini API</span>
+    <span class="pill">BM25</span>
+    <span class="pill">SQLite</span>
+    <span class="pill">Render</span>
+    <span class="pill">Docker</span>
+  </div>
+
+  <div class="slide-num">12 / 12</div>
+</div>
+
+</div><!-- /deck -->
+
+<script>
+  // Keyboard navigation
+  const deck = document.querySelector('.deck');
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); deck.scrollBy({top: window.innerHeight, behavior:'smooth'}); }
+    if (e.key === 'ArrowUp')                    { e.preventDefault(); deck.scrollBy({top: -window.innerHeight, behavior:'smooth'}); }
+  });
+</script>
+</body>
+</html>

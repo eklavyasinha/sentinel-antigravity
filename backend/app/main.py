@@ -7,15 +7,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import router as api_router
-
-# Load optional .env without failing if absent
+# Load optional .env BEFORE importing routes/provider/store so config env vars are honored
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+load_dotenv(PROJECT_ROOT / ".env", override=False)
 load_dotenv(override=False)
 
+from app.api.routes import router as api_router
+
 app = FastAPI(
-    title="SENTINEL — Multi-Agent Crisis Intelligence & Coordination API",
-    description="Fictional Nova City flood crisis simulation platform with deterministic core, BM25 RAG, and 6 specialized agents.",
-    version="1.0.0",
+    title="SENTINEL — General-Purpose Multi-Agent AI Workspace",
+    description="Unified multi-agent workspace with specialized agents, dynamic orchestration, custom Agent Builder, model selection, and permissioned tools.",
+    version="2.0.0",
 )
 
 app.add_middleware(
@@ -28,8 +30,6 @@ app.add_middleware(
 
 app.include_router(api_router)
 
-# Serve built React frontend in single-service mode when frontend/dist exists
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 
 if FRONTEND_DIST.exists() and (FRONTEND_DIST / "index.html").exists():
@@ -47,7 +47,7 @@ else:
     @app.get("/")
     def api_root_info():
         return {
-            "service": "SENTINEL Backend",
+            "service": "SENTINEL Workspace Backend",
             "status": "running",
             "frontend_built": False,
             "docs": "/docs",

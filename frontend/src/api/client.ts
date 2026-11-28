@@ -1,4 +1,11 @@
-import type { HealthResponse, KnowledgeDocument, PlanDiff, RetrievedChunk, StateEnvelope } from '../types/sentinel';
+import type {
+  AgentConfig,
+  Conversation,
+  ConversationMessage,
+  HealthResponse,
+  WorkspaceSettings,
+  WorkspaceState,
+} from '../types/sentinel';
 
 const API_BASE = '/api';
 
@@ -23,68 +30,204 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 export const sentinelApi = {
   health: () => request<HealthResponse>('/health'),
 
-  initScenario: (sessionId: string) =>
-    request<StateEnvelope>('/scenario/init', {
+  getWorkspace: (sessionId: string) =>
+    request<{ state: WorkspaceState }>(`/workspace?session_id=${encodeURIComponent(sessionId)}`),
+
+  resetWorkspace: (sessionId: string) =>
+    request<{ state: WorkspaceState }>(`/workspace/reset?session_id=${encodeURIComponent(sessionId)}`, {
       method: 'POST',
-      body: JSON.stringify({ session_id: sessionId }),
     }),
 
-  getState: (sessionId: string) =>
-    request<StateEnvelope>(`/scenario/state?session_id=${encodeURIComponent(sessionId)}`),
-
-  runWorkflow: (sessionId: string, workflowType: 'initial_crisis' | 'replan' = 'initial_crisis') =>
-    request<StateEnvelope>('/workflow/run', {
-      method: 'POST',
-      body: JSON.stringify({ session_id: sessionId, workflow_type: workflowType }),
-    }),
-
-  injectEvent: (
+  createConversation: (
     sessionId: string,
-    payload: {
-      event_type?: string;
-      target_id?: string;
-      natural_language_text?: string;
-      parameters?: Record<string, unknown>;
-      auto_replan?: boolean;
-    },
+    payload: { title?: string; mode: 'single' | 'multi'; agent_id: string; model_override?: string },
   ) =>
-    request<StateEnvelope>('/events/inject', {
+    request<{ conversation: Conversation; state: WorkspaceState }>('/conversations', {
       method: 'POST',
-      body: JSON.stringify({ session_id: sessionId, auto_replan: true, ...payload }),
+      body: JSON.stringify({ session_id: sessionId, ...payload }),
     }),
 
-  approvePlan: (sessionId: string, planId?: string, approvedBy = 'Command Operator') =>
-    request<StateEnvelope>('/plan/approve', {
-      method: 'POST',
-      body: JSON.stringify({ session_id: sessionId, plan_id: planId, approved_by: approvedBy }),
-    }),
-
-  executeSimulation: (sessionId: string, steps = 3) =>
-    request<StateEnvelope>('/simulation/execute', {
-      method: 'POST',
-      body: JSON.stringify({ session_id: sessionId, steps }),
-    }),
-
-  resetSimulation: (sessionId: string) =>
-    request<StateEnvelope>('/simulation/reset', {
-      method: 'POST',
-      body: JSON.stringify({ session_id: sessionId }),
-    }),
-
-  getPlanDiff: (sessionId: string, fromVersion: number, toVersion: number) =>
-    request<PlanDiff>(
-      `/plan/diff?session_id=${encodeURIComponent(sessionId)}&from_version=${fromVersion}&to_version=${toVersion}`,
+  activateConversation: (sessionId: string, conversationId: string) =>
+    request<{ state: WorkspaceState }>(
+      `/conversations/${encodeURIComponent(conversationId)}/activate?session_id=${encodeURIComponent(sessionId)}`,
+      { method: 'POST' },
     ),
 
-  queryKnowledge: (sessionId: string, query: string, topK = 4) =>
-    request<{ query: string; retrieval_mode: string; chunks: RetrievedChunk[]; disclaimer: string }>(
-      '/knowledge/query',
+  updateConversation: (
+    sessionId: string,
+    conversationId: string,
+    payload: { title?: string; model_override?: string },
+  ) =>
+    request<{ conversation: Conversation; state: WorkspaceState }>(
+      `/conversations/${encodeURIComponent(conversationId)}`,
       {
-        method: 'POST',
-        body: JSON.stringify({ session_id: sessionId, query, top_k: topK }),
+        method: 'PATCH',
+        body: JSON.stringify({ session_id: sessionId, ...payload }),
       },
     ),
 
-  listKnowledgeDocuments: () =>
-    request<{ retrieval_mode: string; documents: KnowledgeDocument[]; count: number }>('/knowledge/documents'),
+  deleteConversation: (sessionId: string, conversationId: string) =>
+    request<{ state: WorkspaceState }>(
+      `/conversations/${encodeURIComponent(conversationId)}?session_id=${encodeURIComponent(sessionId)}`,
+      { method: 'DELETE' },
+    ),
+
+  chat: (sessionId: string, conversationId: string, message: string, fileIds: string[] = []) =>
+    request<{ user_message: ConversationMessage; assistant_message: ConversationMessage; state: WorkspaceState }>(
+      '/chat',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          session_id: sessionId,
+          conversation_id: conversationId,
+          message,
+          file_ids: fileIds,
+        }),
+      },
+    ),
+
+  chatStream: (
+    sessionId: string,
+    conversationId: string,
+    message: string,
+    fileIds: string[],
+    onStage: (label: string) => void,
+  ): Promise<{ user_message: ConversationMessage; assistant_message: ConversationMessage; state: WorkspaceState }> =>
+    new Promise((resolve, reject) => {
+      const qs = new URLSearchParams({
+        session_id: sessionId,
+        conversation_id: conversationId,
+        message,
+        file_ids: fileIds.join(','),
+      });
+      const es = new EventSource(`${API_BASE}/chat/stream?${qs.toString()}`);
+
+      es.addEventListener('stage_start', (e) => {
+        try {
+          const d = JSON.parse((e as MessageEvent).data) as { label?: string };
+          if (d.label) onStage(d.label);
+        } catch {
+          // ignore
+        }
+      });
+
+      es.addEventListener('done', (e) => {
+        es.close();
+        try {
+          resolve(
+            JSON.parse((e as MessageEvent).data) as {
+              user_message: ConversationMessage;
+              assistant_message: ConversationMessage;
+              state: WorkspaceState;
+            },
+          );
+        } catch {
+          reject(new Error('Failed to parse final SSE response'));
+        }
+      });
+
+      es.addEventListener('error', (e) => {
+        es.close();
+        const raw = (e as MessageEvent)?.data;
+        if (typeof raw === 'string' && raw.trim()) {
+          try {
+            const d = JSON.parse(raw) as { detail?: string };
+            reject(new Error(d.detail || 'Stream error'));
+            return;
+          } catch {
+            // fall through
+          }
+        }
+        reject(new Error('SSE stream closed'));
+      });
+    }),
+
+  cancelChat: (sessionId: string) =>
+    request<{ cancelled: boolean }>('/chat/cancel', {
+      method: 'POST',
+      body: JSON.stringify({ session_id: sessionId }),
+    }),
+
+  createAgent: (
+    sessionId: string,
+    payload: {
+      name: string;
+      role: string;
+      description: string;
+      system_instructions: string;
+      model_id: string;
+      allowed_tools: string[];
+      capabilities: string[];
+      collaboration_enabled: boolean;
+      icon: string;
+    },
+  ) =>
+    request<{ agent: AgentConfig; state: WorkspaceState }>('/agents', {
+      method: 'POST',
+      body: JSON.stringify({ session_id: sessionId, ...payload }),
+    }),
+
+  updateAgent: (sessionId: string, agentId: string, payload: Partial<AgentConfig>) =>
+    request<{ agent: AgentConfig; state: WorkspaceState }>(`/agents/${encodeURIComponent(agentId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ session_id: sessionId, ...payload }),
+    }),
+
+  duplicateAgent: (sessionId: string, agentId: string) =>
+    request<{ agent: AgentConfig; state: WorkspaceState }>(
+      `/agents/${encodeURIComponent(agentId)}/duplicate?session_id=${encodeURIComponent(sessionId)}`,
+      { method: 'POST' },
+    ),
+
+  deleteAgent: (sessionId: string, agentId: string) =>
+    request<{ state: WorkspaceState }>(
+      `/agents/${encodeURIComponent(agentId)}?session_id=${encodeURIComponent(sessionId)}`,
+      { method: 'DELETE' },
+    ),
+
+  updateSettings: (sessionId: string, settings: Partial<WorkspaceSettings>) =>
+    request<{ settings: WorkspaceSettings; state: WorkspaceState }>('/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ session_id: sessionId, ...settings }),
+    }),
+
+  uploadTextFile: (sessionId: string, filename: string, content: string, conversationId?: string) =>
+    request<{ state: WorkspaceState }>('/files/upload-text', {
+      method: 'POST',
+      body: JSON.stringify({
+        session_id: sessionId,
+        filename,
+        content,
+        conversation_id: conversationId,
+      }),
+    }),
+
+  deleteFile: (sessionId: string, fileId: string) =>
+    request<{ state: WorkspaceState }>(
+      `/files/${encodeURIComponent(fileId)}?session_id=${encodeURIComponent(sessionId)}`,
+      { method: 'DELETE' },
+    ),
+
+  deleteArtifact: (sessionId: string, artifactId: string) =>
+    request<{ state: WorkspaceState }>(
+      `/artifacts/${encodeURIComponent(artifactId)}?session_id=${encodeURIComponent(sessionId)}`,
+      { method: 'DELETE' },
+    ),
+
+  addMemory: (sessionId: string, key: string, value: string, sourceConversationId?: string) =>
+    request<{ state: WorkspaceState }>('/memories', {
+      method: 'POST',
+      body: JSON.stringify({
+        session_id: sessionId,
+        key,
+        value,
+        source_conversation_id: sourceConversationId,
+      }),
+    }),
+
+  deleteMemory: (sessionId: string, memoryId: string) =>
+    request<{ state: WorkspaceState }>(
+      `/memories/${encodeURIComponent(memoryId)}?session_id=${encodeURIComponent(sessionId)}`,
+      { method: 'DELETE' },
+    ),
 };

@@ -1,394 +1,412 @@
 from __future__ import annotations
 
+import ast
+import csv
+import io
+import json
+import math
+import os
+import subprocess
+import sys
 import threading
 import time
 import uuid
-from typing import Any, Callable, Optional
+from collections import Counter
+from typing import Any, Optional
 
-from app.core.allocator import allocate_baseline_greedy, allocate_constraint_aware
-from app.core.evaluator import compare_plan_versions, evaluate_plan
-from app.core.events import apply_single_event, simulate_plan_execution
-from app.core.models import (
-    AgentId,
-    CrisisEventInput,
-    EventLogEntry,
-    PlanVersion,
-    SimulationState,
-    ToolCallRecord,
-    TransportMode,
-    utc_now_iso,
-)
-from app.core.routing import calculate_alternative_route, calculate_route
+from app.core.models import Artifact, ArtifactType, ToolCallRecord, ToolDefinition, WorkspaceState
 from app.rag.retriever import get_retriever
+
+_SAFE_MATH_FUNCS = {
+    "abs": abs,
+    "round": round,
+    "min": min,
+    "max": max,
+    "sum": sum,
+    "len": len,
+    "sqrt": math.sqrt,
+    "sin": math.sin,
+    "cos": math.cos,
+    "tan": math.tan,
+    "log": math.log,
+    "log10": math.log10,
+    "exp": math.exp,
+    "pow": pow,
+    "pi": math.pi,
+    "e": math.e,
+}
+
+
+def _eval_math_node(node: ast.AST) -> float | int:
+    if isinstance(node, ast.Expression):
+        return _eval_math_node(node.body)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return node.value
+    if isinstance(node, ast.Name) and node.id in _SAFE_MATH_FUNCS and isinstance(_SAFE_MATH_FUNCS[node.id], (int, float)):
+        return _SAFE_MATH_FUNCS[node.id]  # type: ignore[return-value]
+    if isinstance(node, ast.UnaryOp):
+        val = _eval_math_node(node.operand)
+        if isinstance(node.op, ast.USub):
+            return -val
+        if isinstance(node.op, ast.UAdd):
+            return +val
+        raise ValueError("Unsupported unary operator")
+    if isinstance(node, ast.BinOp):
+        left = _eval_math_node(node.left)
+        right = _eval_math_node(node.right)
+        if isinstance(node.op, ast.Add):
+            return left + right
+        if isinstance(node.op, ast.Sub):
+            return left - right
+        if isinstance(node.op, ast.Mult):
+            return left * right
+        if isinstance(node.op, ast.Div):
+            return left / right
+        if isinstance(node.op, ast.FloorDiv):
+            return left // right
+        if isinstance(node.op, ast.Mod):
+            return left % right
+        if isinstance(node.op, ast.Pow):
+            if abs(right) > 1000:
+                raise ValueError("Exponent too large")
+            return left ** right
+        raise ValueError("Unsupported binary operator")
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        fn = _SAFE_MATH_FUNCS.get(node.func.id)
+        if callable(fn):
+            args = [_eval_math_node(a) for a in node.args]
+            return fn(*args)  # type: ignore[misc]
+    raise ValueError("Unsupported or unsafe math expression")
+
+
+def get_tool_catalog() -> list[ToolDefinition]:
+    web_key_present = bool((os.getenv("TAVILY_API_KEY") or os.getenv("SERPER_API_KEY") or "").strip())
+    return [
+        ToolDefinition(
+            name="calculator",
+            description="Safely evaluate mathematical expressions (arithmetic, percentages, sqrt, trig, log).",
+            category="math",
+            parameters_schema={"expression": "str"},
+            available=True,
+        ),
+        ToolDefinition(
+            name="text_stats",
+            description="Compute word count, character count, line count, reading time, and top terms.",
+            category="knowledge",
+            parameters_schema={"text": "str"},
+            available=True,
+        ),
+        ToolDefinition(
+            name="json_formatter",
+            description="Validate, pretty-print, and inspect top-level keys/types of a JSON string.",
+            category="data",
+            parameters_schema={"json_text": "str"},
+            available=True,
+        ),
+        ToolDefinition(
+            name="csv_analyzer",
+            description="Parse CSV text or an attached CSV file for row/column counts, types, and numeric summary stats.",
+            category="data",
+            parameters_schema={"csv_text": "optional str", "file_id": "optional str"},
+            available=True,
+        ),
+        ToolDefinition(
+            name="knowledge_search",
+            description="Search Sentinel workspace knowledge guides and attached files via BM25 lexical retrieval.",
+            category="knowledge",
+            parameters_schema={"query": "str", "top_k": "int (default 4)"},
+            available=True,
+        ),
+        ToolDefinition(
+            name="read_attached_file",
+            description="Read extracted content from an uploaded workspace file by file_id or filename.",
+            category="files",
+            parameters_schema={"file_id": "str", "max_chars": "int (default 6000)"},
+            available=True,
+        ),
+        ToolDefinition(
+            name="create_artifact",
+            description="Save a structured deliverable (report, code, table, roadmap, markdown, json) into the workspace.",
+            category="artifacts",
+            parameters_schema={"title": "str", "artifact_type": "str", "content": "str", "language": "optional str"},
+            available=True,
+        ),
+        ToolDefinition(
+            name="python_sandbox",
+            description="Execute a short pure-Python computation snippet in an isolated subprocess (disabled unless enabled in Settings).",
+            category="code",
+            parameters_schema={"code": "str"},
+            requires_approval=True,
+            available=True,
+        ),
+        ToolDefinition(
+            name="web_search",
+            description="Live external web search (requires external search API key such as TAVILY_API_KEY).",
+            category="web",
+            parameters_schema={"query": "str"},
+            available=web_key_present,
+            unavailable_reason=None if web_key_present else "No external web search API key configured (TAVILY_API_KEY / SERPER_API_KEY).",
+        ),
+    ]
+
+
+TOOL_MAP: dict[str, ToolDefinition] = {t.name: t for t in get_tool_catalog()}
 
 
 class ToolExecutor:
-    """
-    Validated, traceable tool layer invoked by agents.
-    Every execution validates inputs, enforces state constraints, and records a ToolCallRecord.
-    """
+    """Permission-checked, validated, thread-safe tool execution layer."""
 
     def __init__(
         self,
-        state: SimulationState,
+        state: WorkspaceState,
         run_id: str,
-        state_lock: Optional[threading.RLock] = None,
+        lock: threading.RLock,
+        conversation_id: Optional[str] = None,
     ) -> None:
         self.state = state
         self.run_id = run_id
-        self._lock = state_lock or threading.RLock()
+        self._lock = lock
+        self.conversation_id = conversation_id or state.active_conversation_id or "default"
 
     def execute(
         self,
-        agent_id: AgentId,
+        agent_id: str,
         tool_name: str,
         arguments: Optional[dict[str, Any]] = None,
     ) -> tuple[dict[str, Any], ToolCallRecord]:
-        with self._lock:
-            return self._execute_locked(agent_id, tool_name, arguments)
+        args = dict(arguments or {})
+        t0 = time.perf_counter()
 
-    def _execute_locked(
-        self,
-        agent_id: AgentId,
-        tool_name: str,
-        arguments: Optional[dict[str, Any]] = None,
-    ) -> tuple[dict[str, Any], ToolCallRecord]:
-        args = arguments or {}
-        started = time.perf_counter()
-        handlers: dict[str, Callable[[dict[str, Any]], tuple[dict[str, Any], str]]] = {
-            "get_simulation_state": self._get_simulation_state,
-            "get_incidents": self._get_incidents,
-            "get_resources": self._get_resources,
-            "get_shelters": self._get_shelters,
-            "get_city_graph": self._get_city_graph,
-            "get_road_status": self._get_road_status,
-            "calculate_route": self._calculate_route,
-            "calculate_alternative_route": self._calculate_alternative_route,
-            "allocate_resources": self._allocate_resources,
-            "validate_assignments": self._validate_assignments,
-            "check_shelter_capacity": self._check_shelter_capacity,
-            "update_simulation_state": self._update_simulation_state,
-            "inject_crisis_event": self._inject_crisis_event,
-            "evaluate_plan": self._evaluate_plan,
-            "retrieve_knowledge": self._retrieve_knowledge,
-            "create_plan_version": self._create_plan_version,
-            "compare_plan_versions": self._compare_plan_versions,
-            "simulate_approved_execution": self._simulate_approved_execution,
-            "reset_simulation": self._reset_simulation,
-        }
-        handler = handlers.get(tool_name)
-        if handler is None:
-            duration = round((time.perf_counter() - started) * 1000, 2)
-            rec = ToolCallRecord(
-                tool_call_id=f"TOOL-{uuid.uuid4().hex[:8]}",
-                run_id=self.run_id,
-                agent_id=agent_id,
-                tool_name=tool_name,
-                arguments=args,
-                result_summary=f"Unknown tool '{tool_name}'",
-                result={},
-                success=False,
-                error=f"Unknown tool '{tool_name}'",
-                duration_ms=duration,
+        # 1. Permission check against AgentConfig.allowed_tools
+        with self._lock:
+            agent = self.state.agents.get(agent_id)
+            allowed = list(agent.allowed_tools) if agent else []
+            allow_sandbox = bool(self.state.settings.allow_python_sandbox)
+
+        if agent is None:
+            return self._record_error(agent_id, tool_name, args, t0, f"Unknown agent '{agent_id}'.")
+
+        if tool_name not in allowed:
+            return self._record_error(
+                agent_id,
+                tool_name,
+                args,
+                t0,
+                f"Permission denied: agent '{agent_id}' is not authorized to call tool '{tool_name}'.",
             )
-            self.state.tool_calls.append(rec)
-            return {"error": rec.error}, rec
+
+        tool_def = {t.name: t for t in get_tool_catalog()}.get(tool_name)
+        if tool_def is None:
+            return self._record_error(agent_id, tool_name, args, t0, f"Unknown tool '{tool_name}'.")
+        if not tool_def.available:
+            return self._record_error(
+                agent_id,
+                tool_name,
+                args,
+                t0,
+                tool_def.unavailable_reason or f"Tool '{tool_name}' is currently unavailable.",
+            )
 
         try:
-            result, summary = handler(args)
-            duration = round((time.perf_counter() - started) * 1000, 2)
+            if tool_name == "calculator":
+                expr = str(args.get("expression", "")).strip()
+                if not expr:
+                    raise ValueError("Missing 'expression'")
+                tree = ast.parse(expr, mode="eval")
+                value = _eval_math_node(tree)
+                res_data = {"expression": expr, "result": value}
+                summary = f"Calculated `{expr}` = {value}"
+
+            elif tool_name == "text_stats":
+                text = str(args.get("text", ""))
+                words = [w.lower().strip(".,!?;:\"'()[]{}") for w in text.split() if w.strip()]
+                top = Counter(w for w in words if len(w) > 3).most_common(5)
+                res_data = {
+                    "characters": len(text),
+                    "words": len(words),
+                    "lines": len(text.splitlines()) if text else 0,
+                    "reading_minutes": round(len(words) / 200.0, 2),
+                    "top_terms": [{"term": k, "count": v} for k, v in top],
+                }
+                summary = f"Text stats: {res_data['words']} words, {res_data['lines']} lines"
+
+            elif tool_name == "json_formatter":
+                raw = str(args.get("json_text", "")).strip()
+                parsed = json.loads(raw)
+                pretty = json.dumps(parsed, indent=2, ensure_ascii=False)
+                keys = list(parsed.keys()) if isinstance(parsed, dict) else []
+                res_data = {
+                    "valid": True,
+                    "root_type": type(parsed).__name__,
+                    "keys": keys[:30],
+                    "formatted": pretty[:6000],
+                }
+                summary = f"Validated JSON ({res_data['root_type']})"
+
+            elif tool_name == "csv_analyzer":
+                csv_text = str(args.get("csv_text") or "")
+                file_id = args.get("file_id")
+                if not csv_text and file_id:
+                    with self._lock:
+                        uf = self.state.files.get(str(file_id))
+                        if uf:
+                            csv_text = uf.extracted_text
+                if not csv_text.strip():
+                    raise ValueError("Provide csv_text or a valid attached CSV file_id")
+                reader = csv.DictReader(io.StringIO(csv_text.strip()))
+                rows = list(reader)
+                cols = reader.fieldnames or []
+                col_stats: list[dict[str, Any]] = []
+                for col in cols[:20]:
+                    vals = [r.get(col, "") for r in rows]
+                    non_empty = [v for v in vals if v is not None and str(v).strip() != ""]
+                    nums: list[float] = []
+                    for v in non_empty:
+                        try:
+                            nums.append(float(str(v).replace(",", "")))
+                        except ValueError:
+                            pass
+                    entry: dict[str, Any] = {
+                        "column": col,
+                        "non_empty": len(non_empty),
+                        "missing": len(rows) - len(non_empty),
+                    }
+                    if nums and len(nums) >= len(non_empty) * 0.8:
+                        entry["type"] = "numeric"
+                        entry["min"] = min(nums)
+                        entry["max"] = max(nums)
+                        entry["mean"] = round(sum(nums) / len(nums), 3)
+                    else:
+                        entry["type"] = "text"
+                        entry["unique"] = len(set(non_empty))
+                    col_stats.append(entry)
+                res_data = {
+                    "row_count": len(rows),
+                    "column_count": len(cols),
+                    "columns": col_stats,
+                    "sample_rows": rows[:3],
+                }
+                summary = f"Analyzed CSV: {len(rows)} row(s), {len(cols)} column(s)"
+
+            elif tool_name == "knowledge_search":
+                query = str(args.get("query", "")).strip()
+                top_k = max(1, min(8, int(args.get("top_k", 4))))
+                with self._lock:
+                    attached = list(self.state.files.values())
+                chunks = get_retriever().query(
+                    query, top_k=top_k, consumed_by_agent=agent_id, attached_files=attached
+                )
+                res_data = {"query": query, "chunks": [c.model_dump() for c in chunks]}
+                summary = f"Retrieved {len(chunks)} BM25 chunk(s) for '{query[:40]}'"
+
+            elif tool_name == "read_attached_file":
+                target = str(args.get("file_id", "")).strip()
+                max_chars = max(500, min(20000, int(args.get("max_chars", 6000))))
+                with self._lock:
+                    uf = self.state.files.get(target) or next(
+                        (f for f in self.state.files.values() if f.filename == target), None
+                    )
+                if uf is None:
+                    raise ValueError(f"Attached file '{target}' not found in workspace session.")
+                res_data = {
+                    "file_id": uf.file_id,
+                    "filename": uf.filename,
+                    "size_bytes": uf.size_bytes,
+                    "content": uf.extracted_text[:max_chars],
+                    "truncated": len(uf.extracted_text) > max_chars,
+                }
+                summary = f"Read file '{uf.filename}' ({len(uf.extracted_text)} chars)"
+
+            elif tool_name == "create_artifact":
+                title = str(args.get("title", "Workspace Deliverable")).strip() or "Workspace Deliverable"
+                atype_raw = str(args.get("artifact_type", "markdown")).lower()
+                atype: ArtifactType = (
+                    atype_raw if atype_raw in ("markdown", "code", "table", "roadmap", "json", "report") else "markdown"  # type: ignore[assignment]
+                )
+                content = str(args.get("content", ""))
+                language = args.get("language")
+                if not content.strip():
+                    raise ValueError("Artifact content cannot be empty")
+                art = Artifact(
+                    conversation_id=self.conversation_id,
+                    run_id=self.run_id,
+                    title=title,
+                    artifact_type=atype,
+                    content=content,
+                    language=str(language) if language else None,
+                    created_by_agent=agent_id,
+                )
+                with self._lock:
+                    self.state.artifacts[art.artifact_id] = art
+                res_data = {"artifact_id": art.artifact_id, "title": art.title, "artifact_type": art.artifact_type}
+                summary = f"Saved artifact '{art.title}' ({art.artifact_type})"
+
+            elif tool_name == "python_sandbox":
+                if not allow_sandbox:
+                    raise PermissionError(
+                        "Python sandbox execution is disabled in Workspace Settings (enable 'Allow Python Sandbox' to authorize)."
+                    )
+                code = str(args.get("code", ""))
+                if not code.strip():
+                    raise ValueError("Code cannot be empty")
+                blocked_tokens = ("import os", "import sys", "import subprocess", "open(", "__import__", "eval(", "exec(")
+                if any(tok in code for tok in blocked_tokens):
+                    raise PermissionError("Blocked unsafe built-in or system module inside restricted python_sandbox.")
+                proc = subprocess.run(
+                    [sys.executable, "-I", "-c", code],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                res_data = {
+                    "returncode": proc.returncode,
+                    "stdout": proc.stdout[:3000],
+                    "stderr": proc.stderr[:1500],
+                }
+                summary = f"Executed Python sandbox (exit {proc.returncode})"
+
+            else:
+                raise ValueError(f"Tool '{tool_name}' handler not implemented")
+
+            duration_ms = round((time.perf_counter() - t0) * 1000, 2)
             rec = ToolCallRecord(
                 tool_call_id=f"TOOL-{uuid.uuid4().hex[:8]}",
                 run_id=self.run_id,
                 agent_id=agent_id,
                 tool_name=tool_name,
                 arguments=args,
-                result_summary=summary,
-                result=result,
                 success=True,
-                duration_ms=duration,
+                result_summary=summary,
+                result_data=res_data,
+                duration_ms=duration_ms,
             )
-            self.state.tool_calls.append(rec)
-            if agent_id in self.state.agents:
-                self.state.agents[agent_id].tool_calls_count += 1
-            return result, rec
+            with self._lock:
+                self.state.tool_calls.append(rec)
+            return res_data, rec
+
         except Exception as exc:
-            duration = round((time.perf_counter() - started) * 1000, 2)
-            rec = ToolCallRecord(
-                tool_call_id=f"TOOL-{uuid.uuid4().hex[:8]}",
-                run_id=self.run_id,
-                agent_id=agent_id,
-                tool_name=tool_name,
-                arguments=args,
-                result_summary=f"Tool failed: {exc}",
-                result={},
-                success=False,
-                error=str(exc),
-                duration_ms=duration,
-            )
+            return self._record_error(agent_id, tool_name, args, t0, str(exc))
+
+    def _record_error(
+        self,
+        agent_id: str,
+        tool_name: str,
+        args: dict[str, Any],
+        t0: float,
+        err_msg: str,
+    ) -> tuple[dict[str, Any], ToolCallRecord]:
+        duration_ms = round((time.perf_counter() - t0) * 1000, 2)
+        rec = ToolCallRecord(
+            tool_call_id=f"TOOL-{uuid.uuid4().hex[:8]}",
+            run_id=self.run_id,
+            agent_id=agent_id,
+            tool_name=tool_name,
+            arguments=args,
+            success=False,
+            result_summary=f"Tool error: {err_msg}",
+            error=err_msg,
+            duration_ms=duration_ms,
+        )
+        with self._lock:
             self.state.tool_calls.append(rec)
-            return {"error": str(exc)}, rec
-
-    def _get_simulation_state(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        data = {
-            "session_id": self.state.session_id,
-            "scenario_id": self.state.scenario_id,
-            "tick": self.state.tick,
-            "workflow_phase": self.state.workflow_phase,
-            "incident_count": len(self.state.incidents),
-            "resource_count": len(self.state.resources),
-            "shelter_count": len(self.state.shelters),
-            "plan_versions": len(self.state.plan_versions),
-            "active_plan_id": self.state.active_plan_id,
-        }
-        return data, f"Read state: {data['incident_count']} incidents, {data['resource_count']} units, {data['plan_versions']} plan(s)."
-
-    def _get_incidents(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        items = [i.model_dump() for i in self.state.incidents]
-        return {"incidents": items, "count": len(items)}, f"Fetched {len(items)} incidents."
-
-    def _get_resources(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        items = [r.model_dump() for r in self.state.resources]
-        avail = sum(1 for r in self.state.resources if r.status != "unavailable")
-        return {"resources": items, "count": len(items), "available": avail}, f"Fetched {len(items)} units ({avail} operational)."
-
-    def _get_shelters(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        items = [
-            {**s.model_dump(), "remaining_capacity": s.remaining_capacity}
-            for s in self.state.shelters
-        ]
-        return {"shelters": items, "count": len(items)}, f"Fetched {len(items)} shelters."
-
-    def _get_city_graph(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        g = self.state.city_graph
-        return {
-            "city_name": g.city_name,
-            "nodes": len(g.nodes),
-            "edges": len(g.edges),
-            "flood_zones": len(g.flood_zones),
-        }, f"Graph summary: {len(g.nodes)} nodes, {len(g.edges)} edges."
-
-    def _get_road_status(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        bridges = [
-            {"bridge_id": e.bridge_id, "edge_id": e.id, "name": e.name, "status": e.status}
-            for e in self.state.city_graph.edges
-            if e.is_bridge
-        ]
-        blocked = [e.id for e in self.state.city_graph.edges if e.status == "blocked"]
-        boat_only = [e.id for e in self.state.city_graph.edges if e.status == "flooded_boat_only"]
-        return {
-            "bridges": bridges,
-            "blocked_edges": blocked,
-            "boat_only_edges": boat_only,
-        }, f"Road status: {len(blocked)} blocked edge(s), {len(boat_only)} boat-only channel(s)."
-
-    def _calculate_route(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        from_node = str(args["from_node"])
-        to_node = str(args["to_node"])
-        mode: TransportMode = args.get("transport_mode", "road")
-        res = calculate_route(self.state.city_graph, from_node, to_node, transport_mode=mode)
-        return res.model_dump(), f"Route {from_node}->{to_node} ({mode}): feasible={res.feasible}, cost={res.total_cost}."
-
-    def _calculate_alternative_route(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        from_node = str(args["from_node"])
-        to_node = str(args["to_node"])
-        mode: TransportMode = args.get("transport_mode", "road")
-        avoid_bridges = args.get("avoid_bridges", [])
-        avoid_edges = args.get("avoid_edges", [])
-        res = calculate_alternative_route(
-            self.state.city_graph,
-            from_node,
-            to_node,
-            transport_mode=mode,
-            avoid_edges=avoid_edges,
-            avoid_bridges=avoid_bridges,
-        )
-        return res.model_dump(), f"Alt route {from_node}->{to_node}: feasible={res.feasible}, cost={res.total_cost}."
-
-    def _allocate_resources(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        strategy = args.get("strategy", "constraint_aware")
-        if strategy == "baseline_greedy":
-            assignments, unassigned, shelter_loads = allocate_baseline_greedy(self.state)
-        else:
-            preserve = None
-            if args.get("preserve_active") and self.state.active_plan_id:
-                active = next((p for p in self.state.plan_versions if p.plan_id == self.state.active_plan_id), None)
-                if active:
-                    preserve = active.assignments
-            assignments, unassigned, shelter_loads = allocate_constraint_aware(
-                self.state, preserve_assignments=preserve
-            )
-        return {
-            "strategy": strategy,
-            "assignments": [a.model_dump() for a in assignments],
-            "unassigned_incidents": unassigned,
-            "shelter_loads": shelter_loads,
-        }, f"Allocated {len(assignments)} assignment(s) via {strategy}; {len(unassigned)} uncovered."
-
-    def _validate_assignments(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        plan_id = args.get("plan_id")
-        plan = next((p for p in self.state.plan_versions if p.plan_id == plan_id), None) if plan_id else (
-            self.state.plan_versions[-1] if self.state.plan_versions else None
-        )
-        if plan is None:
-            raise ValueError("No plan available to validate.")
-        report = evaluate_plan(self.state, plan, execution_mode=self.state.execution_mode)
-        return report.model_dump(), f"Validated Plan v{plan.version}: {report.verdict} ({report.score.total}/100)."
-
-    def _check_shelter_capacity(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        shelter_id = args.get("shelter_id")
-        evacuees = int(args.get("evacuees", 0))
-        if shelter_id:
-            s = next((x for x in self.state.shelters if x.id == shelter_id), None)
-            if s is None:
-                raise ValueError(f"Unknown shelter {shelter_id}")
-            fits = s.status == "open" and (s.occupied + evacuees <= s.capacity)
-            return {
-                "shelter_id": s.id,
-                "status": s.status,
-                "occupied": s.occupied,
-                "capacity": s.capacity,
-                "remaining": s.remaining_capacity,
-                "fits_request": fits,
-            }, f"Shelter {s.id}: {s.remaining_capacity} beds remaining (fits={fits})."
-        summary = [
-            {
-                "shelter_id": s.id,
-                "name": s.name,
-                "status": s.status,
-                "occupied": s.occupied,
-                "capacity": s.capacity,
-                "remaining": s.remaining_capacity,
-            }
-            for s in self.state.shelters
-        ]
-        return {"shelters": summary}, f"Checked capacity across {len(summary)} shelters."
-
-    def _update_simulation_state(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        if "workflow_phase" in args:
-            self.state.workflow_phase = str(args["workflow_phase"])
-        if "crisis_started" in args:
-            self.state.crisis_started = bool(args["crisis_started"])
-        self.state.last_updated = utc_now_iso()
-        return {"workflow_phase": self.state.workflow_phase}, f"Updated workflow_phase -> {self.state.workflow_phase}."
-
-    def _inject_crisis_event(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        evt = CrisisEventInput.model_validate(args)
-        res = apply_single_event(self.state, evt, self.run_id)
-        return res, f"Injected crisis event: {res['label']}."
-
-    def _evaluate_plan(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        plan_id = args.get("plan_id")
-        plan = next((p for p in self.state.plan_versions if p.plan_id == plan_id), None) if plan_id else (
-            self.state.plan_versions[-1] if self.state.plan_versions else None
-        )
-        if plan is None:
-            raise ValueError("No plan available to evaluate.")
-        report = evaluate_plan(self.state, plan, execution_mode=self.state.execution_mode)
-        plan.evaluation = report
-        if report.verdict == "NEEDS_REVISION" and plan.status in ("DRAFT", "PROPOSED"):
-            plan.status = "NEEDS_REVISION"
-        self.state.events.append(
-            EventLogEntry(
-                event_id=f"EVT-{uuid.uuid4().hex[:8]}",
-                run_id=self.run_id,
-                event_type="plan_evaluated",
-                category="evaluation",
-                title=f"Plan v{plan.version} Evaluated: {report.score.total}/100 ({report.verdict})",
-                description=report.summary,
-                actor="evaluator",
-                severity="warning" if report.verdict == "NEEDS_REVISION" else "success",
-                data={"plan_id": plan.plan_id, "score": report.score.total, "verdict": report.verdict},
-            )
-        )
-        return report.model_dump(), f"Evaluated Plan v{plan.version}: {report.score.total}/100 ({report.verdict})."
-
-    def _retrieve_knowledge(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        query = str(args.get("query", "")).strip()
-        if not query:
-            raise ValueError("Knowledge query cannot be empty.")
-        top_k = int(args.get("top_k", 4))
-        consumer = str(args.get("agent_id", "knowledge"))
-        retriever = get_retriever()
-        chunks = retriever.query(query, top_k=top_k, consumed_by_agent=consumer)
-        # Store unique retrieved chunks in session trace (keep recent or dedup by chunk+query)
-        existing_keys = {(c.chunk_id, c.query) for c in self.state.retrieved_chunks}
-        for ch in chunks:
-            if (ch.chunk_id, ch.query) not in existing_keys:
-                self.state.retrieved_chunks.append(ch)
-        self.state.events.append(
-            EventLogEntry(
-                event_id=f"EVT-{uuid.uuid4().hex[:8]}",
-                run_id=self.run_id,
-                event_type="knowledge_retrieved",
-                category="knowledge",
-                title=f"BM25 RAG Retrieval ({len(chunks)} chunks)",
-                description=f"Query: '{query}' -> top match: {chunks[0].title if chunks else 'None'}",
-                actor=consumer,
-                severity="info",
-                data={"query": query, "chunk_ids": [c.chunk_id for c in chunks], "mode": "bm25"},
-            )
-        )
-        return {
-            "query": query,
-            "retrieval_mode": "bm25",
-            "chunks": [c.model_dump() for c in chunks],
-        }, f"Retrieved {len(chunks)} BM25 chunk(s) for '{query[:48]}'."
-
-    def _create_plan_version(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        strategy = args.get("strategy", "constraint_aware")
-        trigger_reason = str(args.get("trigger_reason", "Orchestrated planning cycle"))
-        preserve_active = bool(args.get("preserve_active", False))
-
-        if strategy == "baseline_greedy":
-            assignments, unassigned, shelter_loads = allocate_baseline_greedy(self.state)
-            status = "DRAFT"
-        else:
-            preserve = None
-            if preserve_active and self.state.active_plan_id:
-                active = next((p for p in self.state.plan_versions if p.plan_id == self.state.active_plan_id), None)
-                if active:
-                    preserve = active.assignments
-            assignments, unassigned, shelter_loads = allocate_constraint_aware(
-                self.state, preserve_assignments=preserve
-            )
-            status = "PROPOSED"
-
-        version_num = len(self.state.plan_versions) + 1
-        plan = PlanVersion(
-            plan_id=f"PLAN-v{version_num}-{uuid.uuid4().hex[:6]}",
-            version=version_num,
-            strategy=strategy,
-            status=status,  # type: ignore[arg-type]
-            trigger_reason=trigger_reason,
-            assignments=assignments,
-            unassigned_incidents=unassigned,
-            shelter_loads=shelter_loads,
-            summary=f"Plan v{version_num} ({strategy}): {len(assignments)} assignment(s), {len(unassigned)} unassigned.",
-        )
-        self.state.plan_versions.append(plan)
-        if status == "PROPOSED":
-            self.state.proposed_plan_id = plan.plan_id
-        self.state.last_updated = utc_now_iso()
-        return {"plan_id": plan.plan_id, "version": version_num, "status": status}, plan.summary
-
-    def _compare_plan_versions(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        if len(self.state.plan_versions) < 2:
-            raise ValueError("Need at least two plan versions to compare.")
-        from_v = args.get("from_version")
-        to_v = args.get("to_version")
-        p1 = next((p for p in self.state.plan_versions if p.version == from_v), None) if from_v else self.state.plan_versions[-2]
-        p2 = next((p for p in self.state.plan_versions if p.version == to_v), None) if to_v else self.state.plan_versions[-1]
-        if not p1 or not p2:
-            raise ValueError("Specified plan versions not found.")
-        diff = compare_plan_versions(self.state, p1, p2)
-        return diff.model_dump(), diff.summary
-
-    def _simulate_approved_execution(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        steps = int(args.get("steps", 3))
-        res = simulate_plan_execution(self.state, self.run_id, steps=steps)
-        return res, f"Executed Plan v{res['plan_version']} in simulation ({res['completed_count']} completed)."
-
-    def _reset_simulation(self, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        # Handled at service/session store level; this marker indicates tool request
-        return {"reset_requested": True}, "Requested full simulation reset."
+        return {"error": err_msg}, rec

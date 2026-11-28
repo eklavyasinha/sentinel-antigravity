@@ -9,7 +9,7 @@
 
 Complex urban flood emergencies produce fragmented, rapidly shifting constraints across infrastructure, shelters, medical triage, and specialized rescue assets. A monolithic single-turn LLM prompt struggles to simultaneously maintain graph-accurate shortest paths, prevent unit double-booking, track cumulative shelter capacity, audit its own mistakes, and adapt mid-crisis.
 
-**Sentinel** solves this within a fictional **Nova City** flood simulation by pairing a **100% deterministic graph, allocation, and 100-point rubric evaluation core** with **six specialized collaborating agents**, structured `AgentMessage` communication, validated deterministic tools, grounded **BM25 RAG** retrieval, adaptive replanning, and a **mandatory human-in-the-loop approval gate**.
+**Sentinel** is an interactive conversational multi-agent system grounded inside a fictional **Nova City** flood simulation. It pairs a **100% deterministic graph, allocation, and 100-point rubric evaluation core** with **six specialized collaborating agents**, plan-driven `OrchestratorPlanDecision` stage delegation, structured `AgentMessage` communication, 19 validated tools, grounded **BM25 RAG** retrieval, session-scoped conversational memory, and a **mandatory human-in-the-loop approval gate**.
 
 > [!IMPORTANT]
 > **Simulation Disclosure:** Sentinel is an experimental multi-agent simulation prototype operating on fictional Nova City, simulated incidents, simulated units, simulated routes, and synthetic operational reference notes (`SIMULATED_REFERENCE_NOTE`). It never contacts real emergency services, sends real public alerts, or executes real-world dispatches.
@@ -26,7 +26,8 @@ Complex urban flood emergencies produce fragmented, rapidly shifting constraints
   - Injecting **"Bridge B3 is blocked and Riverside Shelter has reached capacity"** invalidates ONLY impacted `ACTIVE` assignments, preserves unaffected `ACTIVE` assignments, recalculates detours over North Bridge `B1`, reallocates Harbor View evacuation from `U-EVAC-1` to Harbor-side `U-EVAC-3`, diverts evacuees away from full `SH-RIVERSIDE`, and creates Plan `v3` (`PROPOSED`).
 - **Mandatory Human Approval Gate**: Simulated execution is strictly blocked (`403 HUMAN_APPROVAL_REQUIRED`) until an operator explicitly approves the latest `PROPOSED` plan version.
 - **Honest Execution Modes**: Displays `RULES` (default zero-API-key deterministic workflow), `HYBRID` (live Gemini API structured reasoning + deterministic tools when `GEMINI_API_KEY` is configured), `REPLAY` (only if genuine recorded LLM fixtures exist), or `LLM`.
-- **One-Click Guided Demo & Natural-Language Crisis Injection**: Built-in 8-step interactive Guided Demo plus live NL crisis parser.
+- **Conversational Multi-Agent Workspace (`POST /api/chat`)**: Ask natural-language questions, inject crises conversationally, request plan comparisons, inspect causal unit rationale, draft SOP briefings, and ask follow-up questions with preserved session memory.
+- **One-Click Guided Demo & Quick Disruptions**: Built-in 8-step interactive Guided Demo alongside visual Nova City map and Human Approval Gate controls.
 
 ---
 
@@ -70,8 +71,8 @@ flowchart TD
 
 ## LLM Integration, Fallback & Execution Modes
 
-- **Provider**: Modular `LLMProvider` (`backend/app/llm/provider.py`) supporting the official `google-genai` SDK (`>= 3.5.0`, default model `gemini-4-hydrogen`) with Pydantic JSON schema `response_format`, 15s timeout, max 1 retry, call budget caps (`<= 8` initial / `<= 6` replan), and SHA-256 request caching.
-- **Fallback**: Missing `GEMINI_API_KEY`, network failure, or quota errors automatically fall back to deterministic `RULES` mode without crashing or losing state.
+- **Provider**: Modular `LLMProvider` (`backend/app/llm/provider.py`) supporting the official `google-genai` SDK (`>= 3.5.0`, default model `gemini-4-hydrogen`) with Pydantic JSON schema `response_format`, 15s (`15000` ms `HttpOptions`) timeout, max 1 retry, thread-safe call budget caps (`<= 8` initial / `<= 6` replan), and SHA-256 request caching. `.env` is loaded prior to provider/storage initialization without overriding existing shell variables.
+- **Fallback & Replay**: Missing `GEMINI_API_KEY`, network failure, or quota errors automatically fall back to deterministic `RULES` mode without crashing or losing state; genuine recorded live calls attach `ReplayMetadata` when replayed offline.
 - **Mode Labels**: `HYBRID` (live LLM reasoning + deterministic validators), `RULES` (deterministic fallback), `REPLAY` (verified recorded live LLM outputs only — never fabricated).
 
 ---

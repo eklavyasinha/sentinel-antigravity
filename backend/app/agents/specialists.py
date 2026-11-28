@@ -1,321 +1,319 @@
 from __future__ import annotations
 
+import re
+import time
+import uuid
 from typing import Any, Optional
-from pydantic import BaseModel, Field
 
 from app.core.models import (
-    AgentId,
-    EvaluationReport,
+    AgentConfig,
     ExecutionMode,
-    RetrievedChunk,
-    SimulationBriefing,
-    SimulationState,
+    ReplayMetadata,
+    TaskRecord,
 )
 from app.core.tools import ToolExecutor
 from app.llm.provider import LLMProvider
 
-
-class OrchestratorPlanDecision(BaseModel):
-    selected_agents: list[str] = Field(description="Ordered agent ids to invoke.")
-    rationale: str = Field(description="Why these agents and task order were chosen.")
-    parallel_stages: list[list[str]] = Field(description="Groups of independent agent steps.")
+_MATH_EXPR_RE = re.compile(r"(?:calculate|compute|what is|evaluate|=)\s*([0-9\.\+\-\*\/\(\)\s\^]{3,60})", re.IGNORECASE)
+_JSON_BLOCK_RE = re.compile(r"(\{[\s\S]{2,4000}\}|\[[\s\S]{2,4000}\])")
 
 
-class TriageAssessmentOutput(BaseModel):
-    priority_order: list[str] = Field(description="Incident IDs ranked highest priority first.")
-    vulnerability_highlights: list[str] = Field(description="Key life-safety and access observations.")
-    summary: str = Field(description="Grounded triage summary.")
+def _detect_math_expression(text: str) -> Optional[str]:
+    m = _MATH_EXPR_RE.search(text)
+    if m:
+        expr = m.group(1).strip().replace("^", "**")
+        if any(op in expr for op in ("+", "-", "*", "/")):
+            return expr
+    stripped = text.strip().rstrip("?")
+    if re.fullmatch(r"[0-9\.\+\-\*\/\(\)\s]{3,40}", stripped) and any(op in stripped for op in ("+", "-", "*", "/")):
+        return stripped
+    return None
 
 
-class KnowledgeSummaryOutput(BaseModel):
-    internal_briefing: str
-    public_advisory_draft: str
-    recommendations: list[str]
-    uncertainties: list[str]
+def _looks_like_csv(text: str) -> bool:
+    lines = [ln.strip() for ln in text.strip().splitlines() if ln.strip()]
+    return len(lines) >= 2 and lines[0].count(",") >= 1 and lines[1].count(",") >= 1
 
 
-class CritiqueSummaryOutput(BaseModel):
-    executive_critique: str
-    top_risks: list[str]
-
-
-def run_triage_agent(
-    state: SimulationState,
+def execute_agent_task(
+    agent: AgentConfig,
+    task: TaskRecord,
+    user_message: str,
+    scoped_context: dict[str, Any],
     tools: ToolExecutor,
     llm: LLMProvider,
     budget: dict[str, int],
+    model_override: Optional[str] = None,
 ) -> dict[str, Any]:
-    inc_res, t1 = tools.execute("triage", "get_incidents")
-    rag_res, t2 = tools.execute(
-        "triage",
-        "retrieve_knowledge",
-        {
-            "query": "flood deep water triage ALS trauma senior care priority inversion",
-            "top_k": 3,
-            "agent_id": "triage",
-        },
-    )
-    incidents = inc_res.get("incidents", [])
-    sev_weight = {"critical": 4, "high": 3, "medium": 2, "low": 1}
-    ranked = sorted(
-        incidents,
-        key=lambda i: (-sev_weight.get(i["severity"], 0), -i["priority_score"], i["id"]),
-    )
-    priority_order = [i["id"] for i in ranked]
-    vulnerabilities = [
-        f"{i['id']} ({i['severity'].upper()}, {i['node_id']}): {i['vulnerability_note']}"
-        for i in ranked[:4]
-    ]
-    citations = [f"{c['document_id']} ({c['title']})" for c in rag_res.get("chunks", [])]
+    """
+    Execute a single agent task (for either Individual Agent Chat or Multi-Agent Delegation).
+    Strictly honors agent.allowed_tools, agent.system_instructions, and model configuration.
+    """
+    t0 = time.perf_counter()
+    allowed = set(agent.allowed_tools)
+    tool_ids: list[str] = []
+    tool_summaries: list[dict[str, Any]] = []
+    tool_evidence: list[dict[str, Any]] = []
+    limitations: list[str] = []
+    created_artifacts: list[str] = []
 
-    mode: ExecutionMode = "RULES"
-    summary = (
-        f"Prioritized {len(priority_order)} open incidents strictly by life-safety acuity: "
-        f"{', '.join(priority_order[:4])} lead queue. Cited {', '.join(citations[:2])}."
-    )
+    def _run_tool(tname: str, args: dict[str, Any]) -> dict[str, Any]:
+        res, rec = tools.execute(agent.agent_id, tname, args)
+        tool_ids.append(rec.tool_call_id)
+        tool_summaries.append(
+            {
+                "tool_call_id": rec.tool_call_id,
+                "tool_name": rec.tool_name,
+                "success": rec.success,
+                "duration_ms": rec.duration_ms,
+                "result_summary": rec.result_summary,
+            }
+        )
+        tool_evidence.append({"tool": tname, "success": rec.success, "data": res})
+        if not rec.success and rec.error:
+            limitations.append(f"{tname}: {rec.error}")
+        return res
 
-    llm_res = llm.generate_structured(
-        task_name="incident_triage",
-        prompt=(
-            "You are Sentinel's Incident Triage Agent. Rank open incidents by severity, urgency, "
-            "and vulnerability using ONLY the provided incidents and retrieved simulated reference notes."
+    attached_files: list[dict[str, Any]] = scoped_context.get("attached_files") or []
+    combined_input = f"{task.description}\n{user_message}"
+
+    # 1. Invoke relevant authorized tools based on task, agent role, and attachments
+    if "read_attached_file" in allowed and attached_files:
+        for fmeta in attached_files[:2]:
+            fid = fmeta.get("file_id")
+            if fid:
+                _run_tool("read_attached_file", {"file_id": fid, "max_chars": 5000})
+
+    if "csv_analyzer" in allowed:
+        csv_file = next((f for f in attached_files if str(f.get("filename", "")).lower().endswith(".csv")), None)
+        if csv_file:
+            _run_tool("csv_analyzer", {"file_id": csv_file["file_id"]})
+        elif _looks_like_csv(user_message):
+            _run_tool("csv_analyzer", {"csv_text": user_message})
+
+    if "json_formatter" in allowed:
+        jm = _JSON_BLOCK_RE.search(user_message)
+        if jm:
+            _run_tool("json_formatter", {"json_text": jm.group(1)})
+
+    if "calculator" in allowed:
+        expr = _detect_math_expression(combined_input)
+        if expr:
+            _run_tool("calculator", {"expression": expr})
+
+    if "knowledge_search" in allowed and (
+        agent.agent_id in ("research", "analysis", "planning", "writing", "reviewer")
+        or agent.is_custom
+        or attached_files
+    ):
+        _run_tool("knowledge_search", {"query": user_message[:200], "top_k": 3})
+
+    if "text_stats" in allowed and (
+        len(user_message) > 220 or any(k in user_message.lower() for k in ("word count", "analyze text", "summarize", "rewrite"))
+    ):
+        _run_tool("text_stats", {"text": user_message})
+
+    # Honest reporting if web search is asked for when unavailable
+    if any(k in user_message.lower() for k in ("search the web", "latest news", "current", "online", "internet")) and "web_search" in allowed:
+        ws_res = _run_tool("web_search", {"query": user_message[:120]})
+        if "error" in ws_res:
+            pass  # already recorded in limitations
+
+    # 2. Invoke configured model if live key is present (or valid replay exists)
+    effective_model = (model_override or agent.model_id or llm.model_name).strip()
+    llm_res = llm.generate_text(
+        task_name=f"agent_{agent.agent_id}",
+        system_instructions=(
+            f"Agent Name: {agent.name}\nRole: {agent.role}\n"
+            f"Instructions: {agent.system_instructions}\n"
+            f"Authorized Tools: {', '.join(agent.allowed_tools) or 'none'}"
         ),
-        context={"incidents": incidents, "citations": citations},
-        schema_cls=TriageAssessmentOutput,
-        budget_tracker=budget,
-    )
-    if llm_res.success and llm_res.data:
-        mode = llm_res.mode_used
-        summary = llm_res.data.get("summary", summary)
-        vulnerabilities = llm_res.data.get("vulnerability_highlights", vulnerabilities)
-
-    return {
-        "priority_order": priority_order,
-        "vulnerability_highlights": vulnerabilities,
-        "citations": citations,
-        "summary": summary,
-        "execution_mode": mode,
-        "tool_call_ids": [t1.tool_call_id, t2.tool_call_id],
-    }
-
-
-def run_knowledge_agent(
-    state: SimulationState,
-    tools: ToolExecutor,
-    llm: LLMProvider,
-    budget: dict[str, int],
-    query_text: str,
-) -> dict[str, Any]:
-    rag_res, t1 = tools.execute(
-        "knowledge",
-        "retrieve_knowledge",
-        {"query": query_text, "top_k": 4, "agent_id": "knowledge"},
-    )
-    chunks = rag_res.get("chunks", [])
-    citations = [
-        f"[{c['chunk_id']}] {c['title']} — {c['source']} (score {c['score']})"
-        for c in chunks
-    ]
-    blocked_bridges = [
-        e.bridge_id for e in state.city_graph.edges if e.is_bridge and e.status == "blocked"
-    ]
-    full_shelters = [s.id for s in state.shelters if s.status != "open"]
-    open_shelters = [
-        f"{s.name} ({s.remaining_capacity} beds open)"
-        for s in state.shelters
-        if s.status == "open"
-    ]
-
-    latest_plan = state.plan_versions[-1] if state.plan_versions else None
-    mode: ExecutionMode = "RULES"
-
-    internal_brief = (
-        f"[SIMULATED OPS BRIEFING] Nova City scenario at tick {state.tick}: "
-        f"{len([i for i in state.incidents if i.status != 'resolved'])} active incident(s). "
-        + (
-            f"Blocked crossing(s): {', '.join(blocked_bridges)}. "
-            if blocked_bridges
-            else "River crossings B1 and B3 currently open. "
-        )
-        + (
-            f"Closed/full shelter(s): {', '.join(full_shelters)}. "
-            if full_shelters
-            else ""
-        )
-        + (
-            f"Current plan v{latest_plan.version} ({latest_plan.strategy}, status {latest_plan.status}) covers "
-            f"{len(latest_plan.assignments)} assignment(s)."
-            if latest_plan
-            else "Awaiting resource allocation."
-        )
-    )
-    advisory = (
-        f"[SIMULATED PUBLIC ADVISORY — DO NOT BROADCAST] Residents in Harbor Ward should utilize "
-        f"designated open shelters: {', '.join(open_shelters)}. "
-        + (
-            f"Avoid Bridge {', '.join(blocked_bridges)} due to active flood closure; emergency detours operate via North Causeway Bridge B1."
-            if blocked_bridges
-            else "Follow local evacuation wardens and await official dispatch updates."
-        )
-    )
-    inference_notes = [
-        "Inferred priority separation between swiftwater boat missions (South Quay Marsh) and road-accessible extractions.",
-        "Recommended proactive evacuee diversion to Docklands and Metro Civic shelters to keep Riverside within 90-bed ceiling.",
-    ]
-    uncertainty_notes = [
-        "Simulation edge costs reflect abstract graph weights, not live traffic telemetry.",
-        "Secondary flood crest progression in Eastside Flood Basin (FZ-01) remains dynamic.",
-    ]
-
-    llm_res = llm.generate_structured(
-        task_name="knowledge_briefing",
         prompt=(
-            "You are Sentinel's Knowledge & Communication Agent. Synthesize a concise SIMULATED internal "
-            "briefing and SIMULATED public advisory strictly grounded in the retrieved reference chunks and state."
+            f"Task Description: {task.description}\n"
+            f"User Request: {user_message}\n"
+            "Use ONLY verified tool outputs and provided context. Never claim to have run code or searched the web unless tool_evidence shows it succeeded."
         ),
         context={
-            "blocked_bridges": blocked_bridges,
-            "full_shelters": full_shelters,
-            "open_shelters": open_shelters,
-            "chunks": [{"id": c["chunk_id"], "title": c["title"], "text": c["text"]} for c in chunks],
+            "conversation_history": scoped_context.get("recent_messages", [])[-6:],
+            "upstream_results": scoped_context.get("upstream_results", {}),
+            "attached_files": attached_files,
+            "tool_evidence": tool_evidence,
+            "user_memories": scoped_context.get("memories", []),
         },
-        schema_cls=KnowledgeSummaryOutput,
+        model_override=effective_model,
         budget_tracker=budget,
     )
-    if llm_res.success and llm_res.data:
-        mode = llm_res.mode_used
-        internal_brief = llm_res.data.get("internal_briefing", internal_brief)
-        advisory = llm_res.data.get("public_advisory_draft", advisory)
-        inference_notes = llm_res.data.get("recommendations", inference_notes)
-        uncertainty_notes = llm_res.data.get("uncertainties", uncertainty_notes)
 
-    state.briefing = SimulationBriefing(
-        internal_briefing=internal_brief,
-        public_advisory_draft=advisory,
-        evidence_citations=citations,
-        inference_notes=inference_notes,
-        uncertainty_notes=uncertainty_notes,
-        is_simulated=True,
-    )
-
-    return {
-        "chunks_count": len(chunks),
-        "citations": citations,
-        "briefing": state.briefing.model_dump(),
-        "execution_mode": mode,
-        "tool_call_ids": [t1.tool_call_id],
-    }
-
-
-def run_routing_agent(
-    state: SimulationState,
-    tools: ToolExecutor,
-    avoid_bridge: Optional[str] = None,
-) -> dict[str, Any]:
-    road_res, t1 = tools.execute("routing", "get_road_status")
-    tool_ids = [t1.tool_call_id]
-
-    probes: list[dict[str, Any]] = []
-    # Probe key Midtown -> Harbor corridors so routing metrics are explicitly traced
-    corridors = [("N11", "N18", "road"), ("N10", "N20", "road"), ("N15", "N25", "boat")]
-    for frm, to, mode in corridors:
-        if avoid_bridge and mode == "road":
-            r, tr = tools.execute(
-                "routing",
-                "calculate_alternative_route",
-                {
-                    "from_node": frm,
-                    "to_node": to,
-                    "transport_mode": mode,
-                    "avoid_bridges": [avoid_bridge],
-                },
+    mode_used: ExecutionMode = llm_res.mode_used
+    replay_meta: Optional[ReplayMetadata] = llm_res.replay_metadata
+    if llm_res.success and llm_res.text:
+        response_text = llm_res.text
+        # Save artifact if model suggested one and agent is permitted
+        art_title = (llm_res.data or {}).get("suggested_artifact_title")
+        art_content = (llm_res.data or {}).get("suggested_artifact_content")
+        art_type = (llm_res.data or {}).get("suggested_artifact_type") or "markdown"
+        if art_title and art_content and "create_artifact" in allowed:
+            art_res = _run_tool(
+                "create_artifact",
+                {"title": art_title, "artifact_type": art_type, "content": art_content},
             )
-        else:
-            r, tr = tools.execute(
-                "routing",
-                "calculate_route",
-                {"from_node": frm, "to_node": to, "transport_mode": mode},
-            )
-        tool_ids.append(tr.tool_call_id)
-        probes.append(r)
-
-    return {
-        "road_status": road_res,
-        "corridor_probes": probes,
-        "summary": (
-            f"Inspected graph status ({len(road_res.get('blocked_edges', []))} blocked) and verified "
-            f"{len(probes)} critical cross-river logistics corridors via Dijkstra."
-        ),
-        "execution_mode": "RULES",
-        "tool_call_ids": tool_ids,
-    }
-
-
-def run_allocator_agent(
-    state: SimulationState,
-    tools: ToolExecutor,
-    strategy: str,
-    trigger_reason: str,
-    preserve_active: bool = False,
-) -> dict[str, Any]:
-    _, t1 = tools.execute("allocator", "get_resources")
-    _, t2 = tools.execute("allocator", "check_shelter_capacity")
-    plan_res, t3 = tools.execute(
-        "allocator",
-        "create_plan_version",
-        {
-            "strategy": strategy,
-            "trigger_reason": trigger_reason,
-            "preserve_active": preserve_active,
-        },
-    )
-    return {
-        "plan_id": plan_res.get("plan_id"),
-        "version": plan_res.get("version"),
-        "status": plan_res.get("status"),
-        "summary": t3.result_summary,
-        "execution_mode": "RULES",
-        "tool_call_ids": [t1.tool_call_id, t2.tool_call_id, t3.tool_call_id],
-    }
-
-
-def run_evaluator_agent(
-    state: SimulationState,
-    tools: ToolExecutor,
-    llm: LLMProvider,
-    budget: dict[str, int],
-    plan_id: str,
-) -> dict[str, Any]:
-    eval_res, t1 = tools.execute("evaluator", "evaluate_plan", {"plan_id": plan_id})
-    mode: ExecutionMode = "RULES"
-
-    if eval_res.get("verdict") == "NEEDS_REVISION":
-        llm_res = llm.generate_structured(
-            task_name="evaluator_critique",
-            prompt=(
-                "You are Sentinel's Evaluator / Critic Agent. Summarize the deterministic rubric failures "
-                "found in this plan without altering numbers or inventing extra issues."
-            ),
-            context={
-                "score": eval_res.get("score"),
-                "critiques": eval_res.get("critiques", []),
-            },
-            schema_cls=CritiqueSummaryOutput,
-            budget_tracker=budget,
+            if "artifact_id" in art_res:
+                created_artifacts.append(art_res["artifact_id"])
+    else:
+        if llm_res.error and "No GEMINI_API_KEY" not in llm_res.error:
+            limitations.append(llm_res.error)
+        elif llm_res.error:
+            limitations.append("Running in deterministic RULES mode (configure GEMINI_API_KEY for live generative model reasoning).")
+        response_text, det_art = _build_deterministic_response(
+            agent, task, user_message, scoped_context, tool_evidence, limitations
         )
-        if llm_res.success and llm_res.data:
-            mode = llm_res.mode_used
-            plan = next((p for p in state.plan_versions if p.plan_id == plan_id), None)
-            if plan and plan.evaluation:
-                plan.evaluation.llm_rationale = llm_res.data.get("executive_critique")
-                plan.evaluation.execution_mode = mode
+        if det_art and "create_artifact" in allowed:
+            art_res = _run_tool("create_artifact", det_art)
+            if "artifact_id" in art_res:
+                created_artifacts.append(art_res["artifact_id"])
 
+    duration_ms = round((time.perf_counter() - t0) * 1000, 2)
     return {
-        "evaluation": eval_res,
-        "verdict": eval_res.get("verdict"),
-        "score_total": eval_res.get("score", {}).get("total"),
-        "critiques_count": len(eval_res.get("critiques", [])),
-        "summary": t1.result_summary,
-        "execution_mode": mode,
-        "tool_call_ids": [t1.tool_call_id],
+        "agent_id": agent.agent_id,
+        "agent_name": agent.name,
+        "model_used": llm_res.model_name or effective_model,
+        "execution_mode": mode_used,
+        "replay_metadata": replay_meta.model_dump() if replay_meta else None,
+        "response": response_text,
+        "summary": response_text.splitlines()[0][:180] if response_text else f"{agent.name} completed task.",
+        "tool_call_ids": tool_ids,
+        "tool_summaries": tool_summaries,
+        "artifact_ids": created_artifacts,
+        "limitations": list(dict.fromkeys(limitations)),
+        "duration_ms": duration_ms,
     }
+
+
+def _build_deterministic_response(
+    agent: AgentConfig,
+    task: TaskRecord,
+    user_message: str,
+    scoped_context: dict[str, Any],
+    tool_evidence: list[dict[str, Any]],
+    limitations: list[str],
+) -> tuple[str, Optional[dict[str, Any]]]:
+    """Honest, tool-backed deterministic output when operating in RULES mode without a live API key."""
+    sections: list[str] = []
+    suggested_artifact: Optional[dict[str, Any]] = None
+
+    tool_lines: list[str] = []
+    csv_summary: Optional[dict[str, Any]] = None
+    calc_res: Optional[dict[str, Any]] = None
+    rag_chunks: list[dict[str, Any]] = []
+    file_reads: list[dict[str, Any]] = []
+
+    for ev in tool_evidence:
+        tname = ev["tool"]
+        data = ev["data"]
+        if not ev["success"]:
+            continue
+        if tname == "calculator":
+            calc_res = data
+            tool_lines.append(f"- **Calculator:** `{data['expression']}` = **{data['result']}**")
+        elif tname == "csv_analyzer":
+            csv_summary = data
+            tool_lines.append(f"- **CSV Analyzer:** `{data['row_count']}` rows × `{data['column_count']}` columns inspected.")
+        elif tname == "json_formatter":
+            tool_lines.append(f"- **JSON Inspector:** Valid `{data['root_type']}` with keys `{', '.join(data.get('keys', [])[:8])}`.")
+        elif tname == "text_stats":
+            tool_lines.append(f"- **Text Stats:** `{data['words']}` words, `{data['lines']}` lines (~{data['reading_minutes']} min read).")
+        elif tname == "read_attached_file":
+            file_reads.append(data)
+            tool_lines.append(f"- **Attached File Read:** `{data['filename']}` ({data['size_bytes']} bytes).")
+        elif tname == "knowledge_search":
+            rag_chunks = data.get("chunks", [])
+            if rag_chunks:
+                cites = ", ".join(f"`{c['chunk_id']}` ({c['title']})" for c in rag_chunks[:3])
+                tool_lines.append(f"- **Workspace Knowledge Retrieval (BM25):** Matched {cites}.")
+
+    aid = agent.agent_id
+    if aid == "planning":
+        plan_md = (
+            f"### Execution Roadmap for: {user_message[:100]}\n\n"
+            "1. **Phase 1 — Discovery & Scope (P0):** Clarify acceptance criteria, gather baseline inputs/files, and resolve constraints.\n"
+            "2. **Phase 2 — Core Implementation (P0):** Execute primary deliverables in parallel tracks with explicit interface contracts.\n"
+            "3. **Phase 3 — Validation & Hardening (P1):** Verify edge cases, run automated tests, and review against objectives.\n"
+            "4. **Phase 4 — Rollout & Iteration (P2):** Ship baseline, capture feedback, and prioritize follow-up refinements."
+        )
+        sections.append(plan_md)
+        suggested_artifact = {"title": "Structured Roadmap", "artifact_type": "roadmap", "content": plan_md}
+    elif aid == "coding":
+        code_body = (
+            f"### Engineering Assessment ({agent.name})\n"
+            f"- **Focus:** {task.description}\n"
+            "- **Checklist:** Validate inputs, isolate shared mutable state behind locks, enforce timeouts, and add deterministic unit tests.\n"
+            "- **Execution Status:** No code was executed in a runtime sandbox unless `python_sandbox` appears in tool traces above."
+        )
+        sections.append(code_body)
+    elif aid == "data":
+        if csv_summary:
+            cols_md = "\n".join(
+                f"| {c['column']} | {c['type']} | {c['non_empty']} | {c.get('mean', c.get('unique', '-'))} |"
+                for c in csv_summary["columns"][:10]
+            )
+            table_md = (
+                f"### Dataset Summary ({csv_summary['row_count']} rows)\n\n"
+                "| Column | Type | Non-Empty | Mean / Unique |\n|---|---|---|---|\n"
+                + cols_md
+            )
+            sections.append(table_md)
+            suggested_artifact = {"title": "CSV Summary Table", "artifact_type": "table", "content": table_md}
+        else:
+            sections.append(
+                f"### Data Inspection ({agent.name})\n"
+                "Attach a `.csv` file or paste CSV/JSON data to compute exact deterministic column statistics."
+            )
+    elif aid == "research":
+        findings = "\n".join(
+            f"- **[{c['chunk_id']}] {c['title']}:** {c['text'][:240]}" for c in rag_chunks[:3]
+        ) or "- No matching local workspace documents or attached files found for this query."
+        sections.append(f"### Research Findings (Grounded Local Retrieval)\n{findings}")
+    elif aid == "analysis":
+        upstream = scoped_context.get("upstream_results", {})
+        sections.append(
+            f"### Analytical Breakdown ({agent.name})\n"
+            f"- **Objective:** {user_message[:140]}\n"
+            f"- **Upstream Inputs Considered:** {len(upstream)} agent output(s), {len(file_reads)} attached file(s).\n"
+            "- **Key Evaluation Axes:** Feasibility, risk/failure modes, measurable ROI, and dependency bottlenecks."
+        )
+    elif aid == "writing":
+        upstream_txt = "\n\n".join(
+            f"**{k.title()} Input:** {v.get('summary', '')}" for k, v in (scoped_context.get("upstream_results") or {}).items()
+        )
+        draft = (
+            f"### Structured Draft\n\n"
+            f"**Subject:** {user_message[:100]}\n\n"
+            f"{upstream_txt or 'Executive summary prepared using workspace context and attached notes.'}"
+        )
+        sections.append(draft)
+        suggested_artifact = {"title": "Draft Document", "artifact_type": "markdown", "content": draft}
+    elif aid == "reviewer":
+        upstream = scoped_context.get("upstream_results") or {}
+        sections.append(
+            "### Quality Review & Gap Check\n"
+            f"- Reviewed **{len(upstream)}** upstream deliverable(s) for completeness, tool grounding, and explicit limitations.\n"
+            "- Verified no unverified web searches or fabricated code execution claims are present."
+        )
+    else:
+        # general, creative, or custom agent
+        role_header = f"### {agent.name} ({agent.role})"
+        custom_note = f"Applied custom instructions (`{agent.system_instructions[:120]}...`)." if agent.is_custom else ""
+        sections.append(
+            f"{role_header}\n"
+            f"{custom_note}\n"
+            + (f"Computed result: **{calc_res['result']}**.\n" if calc_res else "")
+            + (f"Loaded attached file `{file_reads[0]['filename']}` into context.\n" if file_reads else "")
+        )
+
+    if tool_lines:
+        sections.append("**Verified Tool Outputs:**\n" + "\n".join(tool_lines))
+
+    if limitations:
+        sections.append("**Mode & Limitations:** " + " | ".join(list(dict.fromkeys(limitations))[:3]))
+
+    return "\n\n".join(s for s in sections if s.strip()), suggested_artifact

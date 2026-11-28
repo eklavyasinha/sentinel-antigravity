@@ -15,5 +15,6 @@
 4. **LLM Latency & Budget Caps**:
    - When `GEMINI_API_KEY` is configured (`HYBRID` mode), Sentinel caps LLM reasoning calls at 8 per initial workflow and 6 per replan (15s timeout, max 1 retry), falling back cleanly to `RULES` mode if quotas or timeouts occur.
 
-5. **Natural-Language Event Scope**:
-   - In offline `RULES` mode, natural-language event parsing maps text via deterministic entity/keyword matching to supported crisis primitives (`bridge_blocked`, `shelter_full`, `shelter_unavailable`, `unit_unavailable`, `flood_level_increased`, `additional_incident`, `road_blocked`). Unrecognized freeform sentences return a structured `400` guidance error rather than silently mutating state.
+5. **Natural-Language & Deployment Verification Notes**:
+   - In offline `RULES` mode without `GEMINI_API_KEY`, conversational interpretation and NL crisis parsing use deterministic entity/context resolution across supported Nova City intents and crisis primitives (`bridge_blocked`, `shelter_full`, `shelter_unavailable`, `unit_unavailable`, `flood_level_increased`, `additional_incident`, `road_blocked`). Unrecognized crisis injection payloads return HTTP `400`.
+   - `Dockerfile` binds `${PORT:-8000}` dynamically, and `render.yaml` defines health checks on `/api/health`, though Docker builds and live Render cloud deployments have not yet been executed from this local development machine (`docker` CLI absent locally).

@@ -1,686 +1,405 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import {
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
-  Cpu,
-  Flame,
-  Play,
-  RefreshCw,
-  Send,
-  ShieldAlert,
-  ShieldCheck,
-  Zap,
-} from 'lucide-react';
+import { Menu, PanelLeftOpen } from 'lucide-react';
 import { sentinelApi } from './api/client';
-import { AgentGraph } from './components/AgentGraph';
-import { AgenticEvidencePanel } from './components/AgenticEvidencePanel';
-import { DEMO_STEPS, GuidedDemoBar } from './components/GuidedDemoBar';
-import { InventorySidebar } from './components/InventorySidebar';
+import { AgentBuilderView } from './components/AgentBuilderView';
+import { AgentDirectoryView } from './components/AgentDirectoryView';
+import { ChatWorkspace } from './components/ChatWorkspace';
+import { ContextPanel } from './components/ContextPanel';
 import { LandingPage } from './components/LandingPage';
-import { NovaCityMap } from './components/NovaCityMap';
-import { PlanEvaluatorPanel } from './components/PlanEvaluatorPanel';
-import { RagCommsPanel } from './components/RagCommsPanel';
-import { SENTINEL_EASE } from './motion/primitives';
-import type { HealthResponse, PlanDiff, SimulationState, StateEnvelope } from './types/sentinel';
-
-type RightTab = 'plan' | 'diff' | 'agents' | 'rag' | 'agentic';
+import { SettingsView } from './components/SettingsView';
+import { WorkspaceSidebar } from './components/WorkspaceSidebar';
+import type { HealthResponse, WorkspaceState } from './types/sentinel';
 
 function getSessionId(): string {
-  const existing = window.sessionStorage.getItem('sentinel_session_id');
+  const existing = window.sessionStorage.getItem('sentinel_ws_session_id');
   if (existing) return existing;
-  const created = `sess-${Math.random().toString(36).slice(2, 8)}`;
-  window.sessionStorage.setItem('sentinel_session_id', created);
+  const created = `ws-${Math.random().toString(36).slice(2, 8)}`;
+  window.sessionStorage.setItem('sentinel_ws_session_id', created);
   return created;
 }
 
 export default function App() {
   const [sessionId] = useState<string>(getSessionId);
-  const [view, setView] = useState<'landing' | 'command'>('landing');
+  const [screen, setScreen] = useState<'landing' | 'workspace'>('landing');
+  const [activeView, setActiveView] = useState<'chat' | 'directory' | 'builder' | 'settings'>('chat');
+  const [editingAgentId, setEditingAgentId] = useState<string | null>(null);
+
   const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [envelope, setEnvelope] = useState<StateEnvelope | null>(null);
-  const [rightTab, setRightTab] = useState<RightTab>('agents');
-  const [selectedPlanVersion, setSelectedPlanVersion] = useState<number | null>(null);
-  const [compareMode, setCompareMode] = useState<'baseline' | 'latest'>('latest');
-  const [customDiff, setCustomDiff] = useState<PlanDiff | null>(null);
-
-  const [selectedEntity, setSelectedEntity] = useState<{
-    type: 'node' | 'incident' | 'unit' | 'shelter' | 'edge';
-    id: string;
-  } | null>(null);
-
-  const [nlInput, setNlInput] = useState('Bridge B3 is blocked and Riverside Shelter has reached capacity.');
+  const [state, setState] = useState<WorkspaceState | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [contextOpen, setContextOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  const [streamingLabel, setStreamingLabel] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [bannerNote, setBannerNote] = useState<string | null>(null);
 
-  const [demoStep, setDemoStep] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
-  const autoPlayRef = React.useRef(false);
-
-  const syncEnvelope = useCallback((env: StateEnvelope, preferLatestPlan = true) => {
-    setEnvelope(env);
-    const versions = env.state.plan_versions;
-    if (versions.length > 0 && preferLatestPlan) {
-      setSelectedPlanVersion(versions[versions.length - 1].version);
-    } else if (versions.length === 0) {
-      setSelectedPlanVersion(null);
-    }
-  }, []);
-
-  const loadInitial = useCallback(async () => {
+  const loadWorkspace = useCallback(async () => {
     try {
-      const [h, st] = await Promise.all([
+      const [h, ws] = await Promise.all([
         sentinelApi.health(),
-        sentinelApi.getState(sessionId),
+        sentinelApi.getWorkspace(sessionId),
       ]);
       setHealth(h);
-      syncEnvelope(st);
+      setState(ws.state);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to connect to Sentinel backend');
     }
-  }, [sessionId, syncEnvelope]);
+  }, [sessionId]);
 
   useEffect(() => {
-    loadInitial();
-  }, [loadInitial]);
+    void loadWorkspace();
+  }, [loadWorkspace]);
 
-  useEffect(() => {
-    if (!envelope?.state.plan_versions || envelope.state.plan_versions.length < 2) {
-      setCustomDiff(null);
-      return;
+  const enterWorkspace = (target?: 'multi' | 'directory') => {
+    setScreen('workspace');
+    setActiveView(target === 'directory' ? 'directory' : 'chat');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const conversationsList = useMemo(() => {
+    if (!state) return [];
+    return Object.values(state.conversations).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  }, [state]);
+
+  const activeConversation = useMemo(() => {
+    if (!state) return null;
+    if (state.active_conversation_id && state.conversations[state.active_conversation_id]) {
+      return state.conversations[state.active_conversation_id];
     }
-    setCustomDiff(compareMode === 'baseline' ? envelope.baseline_diff : envelope.latest_diff);
-  }, [compareMode, envelope]);
+    return conversationsList[0] || null;
+  }, [state, conversationsList]);
 
-  const state: SimulationState | null = envelope?.state || null;
+  const activeAgent = useMemo(() => {
+    if (!state || !activeConversation) return null;
+    return state.agents[activeConversation.agent_id] || state.agents['orchestrator'] || null;
+  }, [state, activeConversation]);
 
-  const selectedPlan = useMemo(() => {
-    if (!state || !state.plan_versions.length) return null;
-    if (selectedPlanVersion !== null) {
-      return (
-        state.plan_versions.find((p) => p.version === selectedPlanVersion) ||
-        state.plan_versions[state.plan_versions.length - 1]
+  const handleNewMultiChat = async () => {
+    setErrorMsg(null);
+    const res = await sentinelApi.createConversation(sessionId, {
+      mode: 'multi',
+      agent_id: 'orchestrator',
+    });
+    setState(res.state);
+    setActiveView('chat');
+    setMobileMenuOpen(false);
+  };
+
+  const handleOpenAgentChat = async (agentId: string) => {
+    setErrorMsg(null);
+    const existing = conversationsList.find((c) => c.mode === 'single' && c.agent_id === agentId);
+    if (existing) {
+      const res = await sentinelApi.activateConversation(sessionId, existing.conversation_id);
+      setState(res.state);
+    } else {
+      const res = await sentinelApi.createConversation(sessionId, {
+        mode: agentId === 'orchestrator' ? 'multi' : 'single',
+        agent_id: agentId,
+      });
+      setState(res.state);
+    }
+    setActiveView('chat');
+    setMobileMenuOpen(false);
+  };
+
+  const handleSendMessage = async (message: string, fileIds: string[]) => {
+    if (!activeConversation) return;
+    setIsBusy(true);
+    setErrorMsg(null);
+    setStreamingLabel('Orchestrator: analyzing task...');
+    try {
+      const res = await sentinelApi.chatStream(
+        sessionId,
+        activeConversation.conversation_id,
+        message,
+        fileIds,
+        (label) => setStreamingLabel(label),
       );
-    }
-    return state.plan_versions[state.plan_versions.length - 1];
-  }, [state, selectedPlanVersion]);
-
-  const compareFromPlan = useMemo(() => {
-    if (!state || state.plan_versions.length < 2 || !selectedPlan) return null;
-    if (compareMode === 'baseline' && selectedPlan.version >= 2) {
-      return state.plan_versions.find((p) => p.version === 1) || null;
-    }
-    const idx = state.plan_versions.findIndex((p) => p.plan_id === selectedPlan.plan_id);
-    if (idx > 0) return state.plan_versions[idx - 1];
-    return null;
-  }, [state, selectedPlan, compareMode]);
-
-  const latestPlan = state && state.plan_versions.length > 0 ? state.plan_versions[state.plan_versions.length - 1] : null;
-  const awaitingApproval = latestPlan?.status === 'PROPOSED';
-  const readyToExecute = Boolean(state?.active_plan_id && !awaitingApproval && state?.execution_status !== 'completed');
-
-  const runOrchestration = async () => {
-    setIsBusy(true);
-    setErrorMsg(null);
-    try {
-      const res = await sentinelApi.runWorkflow(sessionId, 'initial_crisis');
-      syncEnvelope(res);
-      setRightTab('plan');
-      setBannerNote('Multi-agent orchestration complete: Plan v1 critiqued, Plan v2 proposed for human review.');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Workflow execution failed');
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleInjectEvent = async (payload: {
-    event_type?: string;
-    target_id?: string;
-    natural_language_text?: string;
-    parameters?: Record<string, unknown>;
-  }) => {
-    setIsBusy(true);
-    setErrorMsg(null);
-    try {
-      const res = await sentinelApi.injectEvent(sessionId, payload);
-      syncEnvelope(res);
-      setCompareMode('latest');
-      setRightTab('diff');
-      const labels = (res.applied_events || []).map((e) => e.label).join(' + ');
-      setBannerNote(
-        res.replan_result
-          ? `Event applied (${labels}) → Adaptive replan created Plan v${res.replan_result.version} awaiting approval.`
-          : `Event applied: ${labels}.`,
-      );
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Crisis event injection failed');
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleApprove = async () => {
-    if (!latestPlan) return;
-    setIsBusy(true);
-    setErrorMsg(null);
-    try {
-      const res = await sentinelApi.approvePlan(sessionId, latestPlan.plan_id, 'Command Operator');
-      syncEnvelope(res);
-      setBannerNote(`Approved Plan v${latestPlan.version}. Simulated dispatch authorized.`);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Approval failed');
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleExecute = async () => {
-    setIsBusy(true);
-    setErrorMsg(null);
-    try {
-      const res = await sentinelApi.executeSimulation(sessionId, 3);
-      syncEnvelope(res);
-      setRightTab('agentic');
-      setBannerNote('Simulated dispatch execution complete across approved assignments.');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Simulated execution blocked');
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleReset = async () => {
-    autoPlayRef.current = false;
-    setIsAutoPlaying(false);
-    setDemoStep(0);
-    setIsBusy(true);
-    setErrorMsg(null);
-    try {
-      const res = await sentinelApi.resetSimulation(sessionId);
-      syncEnvelope(res);
-      setSelectedEntity(null);
-      setBannerNote('Simulation reset to initial Nova City baseline.');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Reset failed');
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleKnowledgeQuery = async (query: string) => {
-    setErrorMsg(null);
-    try {
-      await sentinelApi.queryKnowledge(sessionId, query, 4);
-      const updated = await sentinelApi.getState(sessionId);
-      syncEnvelope(updated, false);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Knowledge query failed');
-    }
-  };
-
-  const executeDemoStep = useCallback(
-    async (stepIndex: number) => {
-      setIsBusy(true);
-      setErrorMsg(null);
+      setState(res.state);
+    } catch {
       try {
-        if (stepIndex === 0) {
-          const res = await sentinelApi.initScenario(sessionId);
-          syncEnvelope(res);
-          setRightTab('agents');
-          setBannerNote('Step 1/8: Initialized Nova City 25-node graph, 9 incidents, 13 units, 4 shelters.');
-        } else if (stepIndex === 1) {
-          const res = await sentinelApi.runWorkflow(sessionId, 'initial_crisis');
-          syncEnvelope(res);
-          setRightTab('agents');
-          setBannerNote('Step 2/8: Command Orchestrator delegated Triage & BM25 RAG, generated Plan v1 & v2.');
-        } else if (stepIndex === 2) {
-          setSelectedPlanVersion(1);
-          setCompareMode('baseline');
-          setRightTab('plan');
-          setBannerNote('Step 3/8: Inspecting Evaluator Critique of Baseline Plan v1 (uncovered INC-07 & Riverside overflow).');
-        } else if (stepIndex === 3) {
-          setSelectedPlanVersion(2);
-          const res = await sentinelApi.approvePlan(sessionId, undefined, 'Demo Operator');
-          syncEnvelope(res);
-          setRightTab('plan');
-          setBannerNote('Step 4/8: Human operator approved constraint-aware Plan v2 (now ACTIVE).');
-        } else if (stepIndex === 4) {
-          const res = await sentinelApi.injectEvent(sessionId, {
-            event_type: 'natural_language',
-            natural_language_text: 'Bridge B3 is blocked and Riverside Shelter has reached capacity.',
-          });
-          syncEnvelope(res);
-          setCompareMode('latest');
-          setRightTab('agents');
-          setBannerNote('Step 5/8: Bridge B3 blockage + Riverside full triggered adaptive replan → Plan v3 PROPOSED.');
-        } else if (stepIndex === 5) {
-          setCompareMode('latest');
-          setRightTab('diff');
-          setBannerNote('Step 6/8: Comparing v2 → v3: B1 detours, U-EVAC-1 → U-EVAC-3 reallocation & shelter diversion.');
-        } else if (stepIndex === 6) {
-          const res = await sentinelApi.approvePlan(sessionId, undefined, 'Demo Operator');
-          syncEnvelope(res);
-          setBannerNote('Step 7/8: Fresh Human Approval granted for revised Plan v3.');
-        } else if (stepIndex === 7) {
-          const res = await sentinelApi.executeSimulation(sessionId, 3);
-          syncEnvelope(res);
-          setRightTab('agentic');
-          setBannerNote('Step 8/8: Simulated execution complete — all 9 incidents resolved in simulation!');
-        }
-        setDemoStep(stepIndex + 1);
+        const res = await sentinelApi.chat(sessionId, activeConversation.conversation_id, message, fileIds);
+        setState(res.state);
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Guided demo step failed');
-        autoPlayRef.current = false;
-        setIsAutoPlaying(false);
-      } finally {
-        setIsBusy(false);
+        setErrorMsg(err instanceof Error ? err.message : 'Request failed');
       }
-    },
-    [sessionId, syncEnvelope],
-  );
-
-  const startAutoPlayDemo = useCallback(async () => {
-    setView('command');
-    autoPlayRef.current = true;
-    setIsAutoPlaying(true);
-    let step = demoStep >= DEMO_STEPS.length ? 0 : demoStep;
-    if (step === 0) {
-      setDemoStep(0);
+    } finally {
+      setStreamingLabel(null);
+      setIsBusy(false);
     }
-    while (autoPlayRef.current && step < DEMO_STEPS.length) {
-      await executeDemoStep(step);
-      step += 1;
-      if (autoPlayRef.current && step < DEMO_STEPS.length) {
-        await new Promise((r) => setTimeout(r, 1500));
-      }
-    }
-    autoPlayRef.current = false;
-    setIsAutoPlaying(false);
-  }, [demoStep, executeDemoStep]);
-
-  const stopAutoPlayDemo = () => {
-    autoPlayRef.current = false;
-    setIsAutoPlaying(false);
   };
 
-  if (view === 'landing') {
+  const handleUploadFile = async (file: File) => {
+    setErrorMsg(null);
+    try {
+      const ext = '.' + (file.name.split('.').pop()?.toLowerCase() || '');
+      if (ext === '.pdf') {
+        throw new Error('Binary PDF parsing is unavailable without pypdf; please upload TXT, MD, CSV, JSON, or code files.');
+      }
+      const text = await file.text();
+      const res = await sentinelApi.uploadTextFile(
+        sessionId,
+        file.name,
+        text,
+        activeConversation?.conversation_id,
+      );
+      setState(res.state);
+      setContextOpen(true);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'File upload failed');
+    }
+  };
+
+  if (screen === 'landing') {
     return (
       <LandingPage
         executionMode={state?.execution_mode || health?.llm.default_execution_mode || 'RULES'}
-        onEnterCommandCenter={() => setView('command')}
-        onLaunchGuidedDemo={() => {
-          setView('command');
-          setTimeout(() => {
-            startAutoPlayDemo();
-          }, 150);
-        }}
+        agentCount={state ? Object.keys(state.agents).length : 10}
+        modelCount={health?.llm.supported_models.length || 8}
+        onEnterWorkspace={enterWorkspace}
       />
     );
   }
 
-  const tabs: { id: RightTab; label: string }[] = [
-    { id: 'plan', label: 'Plan & Eval' },
-    { id: 'diff', label: 'Plan Diff' },
-    { id: 'agents', label: 'Agents' },
-    { id: 'rag', label: 'RAG & SOPs' },
-    { id: 'agentic', label: 'Trace & Why' },
-  ];
+  if (!state) {
+    return (
+      <div className="min-h-screen bg-[#F4EFE4] flex items-center justify-center text-sm font-mono text-[#6F6A5E]">
+        Loading Sentinel Workspace...
+      </div>
+    );
+  }
+
+  const models = health?.llm.supported_models || [];
+  const tools = health?.tools || [];
 
   return (
-    <div className="min-h-screen bg-[#F4EFE4] text-[#1C1A17] flex flex-col">
-      {/* Warm Paper Executive Command Bar */}
-      <header className="md:sticky top-0 z-30 border-b border-black/[0.08] bg-[#F4EFE4]/95 backdrop-blur-md px-3 sm:px-5 py-2.5">
-        <div className="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setView('landing')}
-              className="flex items-center gap-2 text-left hover:opacity-80 transition"
-              title="Back to Sentinel Story"
-            >
-              <span className="font-serif text-2xl tracking-tight text-[#1C1A17] leading-none">Sentinel</span>
-              <span className="px-2 py-0.5 rounded-[5px] bg-[#FA0E1C] text-white font-sans font-bold text-[9.5px] tracking-wider uppercase">
-                SIMULATION
-              </span>
-            </button>
+    <div className="h-screen w-screen overflow-hidden bg-[#F4EFE4] text-[#1C1A17] flex">
+      {/* Desktop Sidebar */}
+      <div className="hidden md:flex h-full">
+        <WorkspaceSidebar
+          agents={state.agents}
+          conversations={conversationsList}
+          activeConversationId={activeConversation?.conversation_id || null}
+          activeView={activeView}
+          executionMode={state.execution_mode}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed(true)}
+          onGoLanding={() => setScreen('landing')}
+          onNewMultiChat={() => void handleNewMultiChat()}
+          onOpenAgentChat={(aid) => void handleOpenAgentChat(aid)}
+          onSelectConversation={async (cid) => {
+            const res = await sentinelApi.activateConversation(sessionId, cid);
+            setState(res.state);
+            setActiveView('chat');
+          }}
+          onRenameConversation={async (cid, title) => {
+            const res = await sentinelApi.updateConversation(sessionId, cid, { title });
+            setState(res.state);
+          }}
+          onDeleteConversation={async (cid) => {
+            const res = await sentinelApi.deleteConversation(sessionId, cid);
+            setState(res.state);
+          }}
+          onOpenDirectory={() => setActiveView('directory')}
+          onOpenBuilder={() => {
+            setEditingAgentId(null);
+            setActiveView('builder');
+          }}
+          onOpenSettings={() => setActiveView('settings')}
+        />
+      </div>
 
-            <span className="hidden md:inline-block h-4 w-px bg-black/15" />
+      {/* Mobile Sidebar Overlay */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div className="h-full shadow-2xl">
+            <WorkspaceSidebar
+              agents={state.agents}
+              conversations={conversationsList}
+              activeConversationId={activeConversation?.conversation_id || null}
+              activeView={activeView}
+              executionMode={state.execution_mode}
+              collapsed={false}
+              onToggleCollapse={() => setMobileMenuOpen(false)}
+              onGoLanding={() => setScreen('landing')}
+              onNewMultiChat={() => void handleNewMultiChat()}
+              onOpenAgentChat={(aid) => void handleOpenAgentChat(aid)}
+              onSelectConversation={async (cid) => {
+                const res = await sentinelApi.activateConversation(sessionId, cid);
+                setState(res.state);
+                setActiveView('chat');
+                setMobileMenuOpen(false);
+              }}
+              onRenameConversation={async (cid, title) => {
+                const res = await sentinelApi.updateConversation(sessionId, cid, { title });
+                setState(res.state);
+              }}
+              onDeleteConversation={async (cid) => {
+                const res = await sentinelApi.deleteConversation(sessionId, cid);
+                setState(res.state);
+              }}
+              onOpenDirectory={() => {
+                setActiveView('directory');
+                setMobileMenuOpen(false);
+              }}
+              onOpenBuilder={() => {
+                setEditingAgentId(null);
+                setActiveView('builder');
+                setMobileMenuOpen(false);
+              }}
+              onOpenSettings={() => {
+                setActiveView('settings');
+                setMobileMenuOpen(false);
+              }}
+            />
+          </div>
+          <div className="flex-1 bg-black/40" onClick={() => setMobileMenuOpen(false)} />
+        </div>
+      )}
 
-            {state && (
-              <span
-                title={
-                  state.replay_metadata?.used_replay
-                    ? state.replay_metadata.label
-                    : health?.llm.configured
-                      ? `Live LLM: ${health.llm.model}`
-                      : 'Running deterministic fallback rules without external API key'
-                }
-                className="px-2.5 py-0.5 text-[10px] font-mono rounded-full bg-[#FBF8F1] text-[#1C1A17] border border-black/10"
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 h-full">
+        {/* Mobile / Collapsed Top Strip */}
+        {(sidebarCollapsed || true) && (
+          <div className={`px-3 py-1.5 bg-[#EFE9DB] border-b border-black/[0.07] items-center justify-between ${sidebarCollapsed ? 'flex' : 'flex md:hidden'}`}>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => (window.innerWidth < 768 ? setMobileMenuOpen(true) : setSidebarCollapsed(false))}
+                className="p-1.5 rounded-lg hover:bg-black/[0.06]"
+                aria-label="Open sidebar"
               >
-                MODE: {state.execution_mode}
-              </span>
-            )}
-
-            <span className="hidden sm:inline-block px-2.5 py-0.5 text-[10px] font-mono rounded-full bg-[#FBF8F1] text-[#46423A] border border-black/10">
-              RAG: {state?.retrieval_mode?.toUpperCase() || 'BM25'}
+                {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              </button>
+              <span className="font-serif text-lg">Sentinel</span>
+            </div>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#1C1A17] text-white">
+              {state.execution_mode}
             </span>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {state && (
-              <span className="text-[10.5px] font-mono text-[#6F6A5E] hidden lg:inline mr-1">
-                Phase: <strong className="text-[#1C1A17]">{state.workflow_phase}</strong>
-              </span>
-            )}
-
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={runOrchestration}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-[#1C1A17] hover:bg-black disabled:opacity-45 text-white rounded-full transition"
-            >
-              <Play className="w-3 h-3 fill-current" />
-              {state?.plan_versions.length ? 'Re-Run Crisis' : 'Start Crisis Orchestration'}
-            </button>
-
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={handleReset}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-[#FBF8F1] hover:bg-[#EFE9DB] border border-black/10 text-[#1C1A17] rounded-full transition"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isBusy ? 'animate-spin' : ''}`} />
-              Reset
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Command Workspace */}
-      <main className="flex-1 max-w-[1640px] w-full mx-auto p-3 sm:p-4 space-y-3">
-        <GuidedDemoBar
-          currentStep={demoStep}
-          isAutoPlaying={isAutoPlaying}
-          isBusy={isBusy}
-          onAutoPlay={startAutoPlayDemo}
-          onStopAutoPlay={stopAutoPlayDemo}
-          onNextStep={() => executeDemoStep(demoStep)}
-          onReset={handleReset}
-        />
-
-        <AnimatePresence>
-          {errorMsg && (
-            <motion.div
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="flex items-center justify-between gap-2 px-4 py-2 rounded-[14px] bg-[#FA0E1C]/10 border border-[#FA0E1C]/35 text-xs text-[#7A0912]"
-            >
-              <span className="flex items-center gap-2 font-medium">
-                <AlertTriangle className="w-4 h-4 text-[#FA0E1C] shrink-0" />
-                {errorMsg}
-              </span>
-              <button type="button" onClick={() => setErrorMsg(null)} className="text-[11px] underline">
-                Dismiss
-              </button>
-            </motion.div>
-          )}
-
-          {bannerNote && !errorMsg && (
-            <motion.div
-              key={bannerNote}
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, ease: SENTINEL_EASE }}
-              className="flex items-center justify-between gap-2 px-4 py-2 rounded-[14px] bg-[#FBF8F1] border border-black/[0.08] text-xs text-[#1C1A17]"
-            >
-              <span className="flex items-center gap-2">
-                <Activity className="w-3.5 h-3.5 text-[#FA0E1C] shrink-0" />
-                {bannerNote}
-              </span>
-              <button type="button" onClick={() => setBannerNote(null)} className="text-[11px] text-[#6F6A5E] hover:text-[#1C1A17]">
-                Hide
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {!state ? (
-          <div className="p-12 text-center text-sm text-[#6F6A5E] border border-black/10 rounded-[20px] bg-[#FBF8F1]">
-            Connecting to Sentinel backend...
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)_420px] gap-3.5 items-start">
-            {/* Left Situation Rail */}
-            <InventorySidebar
-              state={state}
-              selectedPlan={selectedPlan}
-              highlightIncidentId={selectedEntity?.type === 'incident' ? selectedEntity.id : null}
-              highlightUnitId={selectedEntity?.type === 'unit' ? selectedEntity.id : null}
-              onSelectIncident={(id) => setSelectedEntity({ type: 'incident', id })}
-              onSelectUnit={(id) => setSelectedEntity({ type: 'unit', id })}
-              onSelectShelter={(id) => setSelectedEntity({ type: 'shelter', id })}
-            />
-
-            {/* Central Deep-Ocean Map & Warm Paper Command Docks */}
-            <div className="space-y-3 min-w-0">
-              <NovaCityMap
-                state={state}
-                selectedPlan={selectedPlan}
-                compareFromPlan={compareFromPlan}
-                selectedEntity={selectedEntity}
-                onSelectEntity={setSelectedEntity}
-                highlightIncidentId={selectedEntity?.type === 'incident' ? selectedEntity.id : null}
-                highlightUnitId={selectedEntity?.type === 'unit' ? selectedEntity.id : null}
-              />
-
-              {/* Human Approval Gate Strip */}
-              <div className="px-4 py-3 rounded-[18px] border border-black/[0.08] bg-[#FBF8F1] flex flex-wrap items-center justify-between gap-2.5">
-                <div className="min-w-0">
-                  <div className="text-[10.5px] font-mono uppercase tracking-[0.1em] text-[#00254D] font-semibold flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#FA0E1C]" />
-                    Human Approval Gate
-                  </div>
-                  <div className="text-xs text-[#46423A] mt-0.5">
-                    {awaitingApproval && latestPlan
-                      ? `Plan v${latestPlan.version} (${latestPlan.evaluation?.score.total ?? '--'}/100) is PROPOSED and awaits operator sign-off.`
-                      : readyToExecute
-                        ? `Plan v${latestPlan?.version} is ACTIVE and authorized for simulated dispatch.`
-                        : state.execution_status === 'completed'
-                          ? 'Simulated dispatch execution completed across all approved assignments.'
-                          : 'Start Orchestration to generate and validate a crisis plan.'}
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={!awaitingApproval || isBusy}
-                    onClick={handleApprove}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-30 text-white transition"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Approve Simulated Dispatch
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!readyToExecute || isBusy}
-                    onClick={handleExecute}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-full bg-[#00254D] hover:bg-[#05192C] disabled:opacity-30 text-white transition"
-                  >
-                    <Zap className="w-3.5 h-3.5" />
-                    Simulate Execution
-                  </button>
-                </div>
-              </div>
-
-              {/* Crisis Escalation & Natural-Language Injection Strip */}
-              <div className="px-4 py-3 rounded-[18px] border border-black/[0.08] bg-[#FBF8F1] space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-mono uppercase tracking-[0.1em] text-[#B8000C] font-semibold flex items-center gap-1.5">
-                    <Flame className="w-3.5 h-3.5" />
-                    Crisis Escalation Injector
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => handleInjectEvent({ event_type: 'bridge_blocked', target_id: 'B3' })}
-                      className="px-2.5 py-1 text-[10.5px] font-mono rounded-full bg-[#FA0E1C]/10 hover:bg-[#FA0E1C]/20 border border-[#FA0E1C]/30 text-[#B8000C] font-medium transition"
-                    >
-                      + Block B3
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => handleInjectEvent({ event_type: 'shelter_full', target_id: 'SH-RIVERSIDE' })}
-                      className="px-2.5 py-1 text-[10.5px] font-mono rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-600/25 text-amber-900 font-medium transition"
-                    >
-                      + Riverside Full
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => handleInjectEvent({ event_type: 'unit_unavailable', target_id: 'U-BOAT-1' })}
-                      className="px-2.5 py-1 text-[10.5px] font-mono rounded-full bg-[#F4EFE4] hover:bg-[#EFE9DB] border border-black/10 text-[#1C1A17] transition"
-                    >
-                      + U-BOAT-1 Offline
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => handleInjectEvent({ event_type: 'additional_incident', target_id: 'N22' })}
-                      className="px-2.5 py-1 text-[10.5px] font-mono rounded-full bg-[#F4EFE4] hover:bg-[#EFE9DB] border border-black/10 text-[#1C1A17] transition"
-                    >
-                      + Surge Incident
-                    </button>
-                  </div>
-                </div>
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!nlInput.trim()) return;
-                    handleInjectEvent({ event_type: 'natural_language', natural_language_text: nlInput });
-                  }}
-                  className="flex gap-2"
-                >
-                  <input
-                    type="text"
-                    value={nlInput}
-                    onChange={(e) => setNlInput(e.target.value)}
-                    placeholder="Type crisis event (e.g. Bridge B3 is blocked and Riverside Shelter reached capacity)..."
-                    className="flex-1 px-3.5 py-1.5 text-xs bg-[#F4EFE4] border border-black/[0.12] rounded-full text-[#1C1A17] placeholder:text-[#6F6A5E] focus:outline-none focus:border-[#FA0E1C]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isBusy || !nlInput.trim()}
-                    className="px-4 py-1.5 text-xs font-semibold bg-[#FA0E1C] hover:bg-[#D90B17] disabled:opacity-40 text-white rounded-full inline-flex items-center gap-1.5 transition"
-                  >
-                    <Send className="w-3 h-3" />
-                    Inject &amp; Replan
-                  </button>
-                </form>
-              </div>
-            </div>
-
-            {/* Right Contextual Intelligence Console */}
-            <div className="bg-[#FBF8F1] border border-black/[0.08] rounded-[20px] overflow-hidden">
-              <div className="grid grid-cols-5 bg-[#F4EFE4]/70 border-b border-black/[0.07] text-[10px] font-mono relative">
-                {tabs.map((t) => {
-                  const active = rightTab === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setRightTab(t.id)}
-                      className={`relative py-2.5 px-1 text-center transition ${
-                        active ? 'text-[#1C1A17] font-semibold bg-[#FBF8F1]' : 'text-[#6F6A5E] hover:text-[#1C1A17]'
-                      }`}
-                    >
-                      {t.label}
-                      {active && (
-                        <motion.div
-                          layoutId="right-tab-underline"
-                          className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#FA0E1C]"
-                          transition={{ duration: 0.25, ease: SENTINEL_EASE }}
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="p-3.5 max-h-[750px] overflow-y-auto">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={rightTab}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.2, ease: SENTINEL_EASE }}
-                  >
-                    {rightTab === 'plan' && (
-                      <PlanEvaluatorPanel
-                        mode="overview"
-                        planVersions={state.plan_versions}
-                        selectedPlan={selectedPlan}
-                        onSelectPlanVersion={(v) => setSelectedPlanVersion(v)}
-                        diff={customDiff}
-                        compareMode={compareMode}
-                        onToggleCompareMode={setCompareMode}
-                      />
-                    )}
-                    {rightTab === 'diff' && (
-                      <PlanEvaluatorPanel
-                        mode="diff"
-                        planVersions={state.plan_versions}
-                        selectedPlan={selectedPlan}
-                        onSelectPlanVersion={(v) => setSelectedPlanVersion(v)}
-                        diff={customDiff}
-                        compareMode={compareMode}
-                        onToggleCompareMode={setCompareMode}
-                      />
-                    )}
-                    {rightTab === 'agents' && (
-                      <AgentGraph
-                        agents={state.agents}
-                        messages={state.messages}
-                        toolCalls={state.tool_calls}
-                      />
-                    )}
-                    {rightTab === 'rag' && (
-                      <RagCommsPanel
-                        chunks={state.retrieved_chunks}
-                        briefing={state.briefing}
-                        retrievalMode={state.retrieval_mode}
-                        onQueryKnowledge={handleKnowledgeQuery}
-                      />
-                    )}
-                    {rightTab === 'agentic' && <AgenticEvidencePanel state={state} />}
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-            </div>
-          </div>
         )}
-      </main>
 
-      <footer className="border-t border-black/[0.08] bg-[#EFE9DB]/60 px-4 py-2.5 text-[10.5px] text-[#6F6A5E]">
-        <div className="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldAlert className="w-3.5 h-3.5 text-[#FA0E1C]" />
-            Sentinel Prototype • Fictional Nova City crisis simulation; not an operational dispatch system.
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-mono">
-            <Cpu className="w-3 h-3" />
-            Session: {sessionId}
-          </span>
+        <div className="flex-1 flex min-h-0">
+          {activeView === 'chat' && activeConversation && activeAgent && (
+            <ChatWorkspace
+              conversation={activeConversation}
+              agent={activeAgent}
+              agents={state.agents}
+              models={models}
+              files={state.files}
+              artifacts={state.artifacts}
+              isBusy={isBusy}
+              streamingLabel={streamingLabel}
+              errorMsg={errorMsg}
+              contextOpen={contextOpen}
+              onToggleContext={() => setContextOpen((v) => !v)}
+              onSendMessage={handleSendMessage}
+              onStopExecution={async () => {
+                await sentinelApi.cancelChat(sessionId);
+              }}
+              onSelectModel={async (modelId) => {
+                const res = await sentinelApi.updateConversation(sessionId, activeConversation.conversation_id, {
+                  model_override: modelId,
+                });
+                setState(res.state);
+              }}
+              onUploadFile={handleUploadFile}
+              onConfigureAgent={(aid) => {
+                setEditingAgentId(aid);
+                setActiveView('builder');
+              }}
+            />
+          )}
+
+          {activeView === 'directory' && (
+            <AgentDirectoryView
+              agents={Object.values(state.agents)}
+              onStartChat={(aid) => void handleOpenAgentChat(aid)}
+              onEditAgent={(aid) => {
+                setEditingAgentId(aid);
+                setActiveView('builder');
+              }}
+              onDuplicateAgent={async (aid) => {
+                const res = await sentinelApi.duplicateAgent(sessionId, aid);
+                setState(res.state);
+              }}
+              onDeleteAgent={async (aid) => {
+                const res = await sentinelApi.deleteAgent(sessionId, aid);
+                setState(res.state);
+              }}
+              onNewAgent={() => {
+                setEditingAgentId(null);
+                setActiveView('builder');
+              }}
+            />
+          )}
+
+          {activeView === 'builder' && (
+            <AgentBuilderView
+              existingAgent={editingAgentId ? state.agents[editingAgentId] : null}
+              models={models}
+              tools={tools}
+              defaultModel={state.settings.default_model}
+              onSave={async (payload) => {
+                if (payload.agent_id) {
+                  const res = await sentinelApi.updateAgent(sessionId, payload.agent_id, payload);
+                  setState(res.state);
+                } else {
+                  const res = await sentinelApi.createAgent(sessionId, payload);
+                  setState(res.state);
+                }
+                setActiveView('directory');
+              }}
+              onCancel={() => setActiveView('directory')}
+            />
+          )}
+
+          {activeView === 'settings' && (
+            <SettingsView
+              settings={state.settings}
+              models={models}
+              health={health}
+              onSaveSettings={async (patch) => {
+                const res = await sentinelApi.updateSettings(sessionId, patch);
+                setState(res.state);
+              }}
+              onResetWorkspace={async () => {
+                const res = await sentinelApi.resetWorkspace(sessionId);
+                setState(res.state);
+                setActiveView('chat');
+              }}
+            />
+          )}
+
+          {/* Collapsible Context Panel */}
+          {contextOpen && activeView === 'chat' && (
+            <ContextPanel
+              activity={state.activity}
+              agentMessages={state.agent_messages}
+              artifacts={Object.values(state.artifacts)}
+              files={Object.values(state.files)}
+              memories={state.memories}
+              onClose={() => setContextOpen(false)}
+              onDeleteFile={async (fid) => {
+                const res = await sentinelApi.deleteFile(sessionId, fid);
+                setState(res.state);
+              }}
+              onDeleteArtifact={async (aid) => {
+                const res = await sentinelApi.deleteArtifact(sessionId, aid);
+                setState(res.state);
+              }}
+              onAddMemory={async (k, v) => {
+                const res = await sentinelApi.addMemory(sessionId, k, v, activeConversation?.conversation_id);
+                setState(res.state);
+              }}
+              onDeleteMemory={async (mid) => {
+                const res = await sentinelApi.deleteMemory(sessionId, mid);
+                setState(res.state);
+              }}
+            />
+          )}
         </div>
-      </footer>
+      </div>
     </div>
   );
 }
