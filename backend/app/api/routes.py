@@ -368,7 +368,7 @@ def _stream_generator(
             timed_out = False
             while True:
                 try:
-                    evt_type, evt_data = q.get(timeout=90)
+                    evt_type, evt_data = q.get(timeout=180)
                 except _queue.Empty:
                     timed_out = True
                     yield _sse_frame("error", {"detail": "Orchestration timed out waiting for agent stages."})

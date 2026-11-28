@@ -333,7 +333,7 @@ class WorkspaceOrchestrator:
         )
 
         # Allow live Orchestrator LLM to refine plan in HYBRID mode
-        orch_model = self.state.settings.orchestrator_model or self.state.settings.default_model
+        orch_model = conv.model_override or self.state.settings.orchestrator_model or self.state.settings.default_model
         agent_catalog = [
             {"agent_id": aid, "name": ag.name, "role": ag.role, "capabilities": ag.capabilities, "is_custom": ag.is_custom}
             for aid, ag in collab_agents.items()
@@ -553,7 +553,14 @@ class WorkspaceOrchestrator:
             "HYBRID" if "HYBRID" in modes_seen else "REPLAY" if "REPLAY" in modes_seen else "RULES"
         )
         final_content = self._synthesize_multi_agent(
-            cleaned, plan, all_tasks, upstream_results, all_limitations, cancelled, budget
+            cleaned,
+            plan,
+            all_tasks,
+            upstream_results,
+            all_limitations,
+            cancelled,
+            budget,
+            model_override=conv.model_override,
         )
         if replays:
             self.state.replay_metadata = replays[0]
@@ -607,13 +614,14 @@ class WorkspaceOrchestrator:
         limitations: list[str],
         cancelled: bool,
         budget: dict[str, int],
+        model_override: Optional[str] = None,
     ) -> str:
         # If only 1 agent ran and completed cleanly, return its direct response without redundant wrapping
         if len(tasks) == 1 and not cancelled:
             return tasks[0].result_data.get("response") or tasks[0].result_summary
 
         # Try live LLM synthesis in HYBRID mode
-        orch_model = self.state.settings.orchestrator_model or self.state.settings.default_model
+        orch_model = model_override or self.state.settings.orchestrator_model or self.state.settings.default_model
         llm_syn = self.llm.generate_text(
             task_name="workspace_orchestrator_synthesize",
             system_instructions=(

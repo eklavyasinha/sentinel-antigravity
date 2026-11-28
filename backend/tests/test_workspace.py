@@ -220,9 +220,61 @@ def test_sse_stream_and_conversation_management():
 
 
 def test_llm_provider_timeout_ms_and_honest_modes(monkeypatch):
-    monkeypatch.setenv("SENTINEL_LLM_TIMEOUT_SECONDS", "15")
+    monkeypatch.delenv("SENTINEL_LLM_TIMEOUT_SECONDS", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     prov = LLMProvider()
-    assert prov.timeout_ms == 15000
+    assert prov.timeout_seconds == 45.0
+    assert prov.timeout_ms == 45000
     assert prov.get_health_status()["default_execution_mode"] == "RULES"
     assert not prov.is_live_configured
+
+    monkeypatch.setenv("SENTINEL_LLM_TIMEOUT_SECONDS", "30")
+    prov.reload_from_env()
+    assert prov.timeout_ms == 30000
+
+
+def test_llm_provider_single_attempt_no_retry_loop_and_model_propagation(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from pydantic import BaseModel
+
+    class _Out(BaseModel):
+        answer: str
+
+    calls: list[dict] = []
+
+    class _FakeInteractions:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            raise TimeoutError("Simulated upstream timeout")
+
+    class _FakeClient:
+        def __init__(self, api_key=None, http_options=None):
+            self.api_key = api_key
+            self.http_options = http_options
+            self.interactions = _FakeInteractions()
+
+    fake_genai = SimpleNamespace(Client=_FakeClient)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+    monkeypatch.setitem(sys.modules, "google", SimpleNamespace(genai=fake_genai))
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-123")
+    monkeypatch.delenv("SENTINEL_LLM_TIMEOUT_SECONDS", raising=False)
+
+    prov = LLMProvider()
+    res = prov.generate_structured(
+        task_name="test_timeout_fast_fail",
+        prompt="Hello",
+        context={"k": "v"},
+        schema_cls=_Out,
+        model_override="gemini-3.8-flash",
+    )
+    assert res.success is False
+    assert res.mode_used == "RULES"
+    assert res.model_name == "gemini-3.8-flash"
+    assert "fell back to RULES" in (res.error or "")
+    # Must only make 1 attempt (no nested retry loop) and propagate selected model + timeout
+    assert len(calls) == 1
+    assert calls[0]["model"] == "gemini-3.8-flash"
+    assert calls[0]["timeout"] == 45.0
+    client_cached = prov._client_cache[2]
+    assert client_cached.http_options == {"timeout": 45000, "retry_options": {"attempts": 1}}

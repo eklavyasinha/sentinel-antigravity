@@ -112,16 +112,37 @@ class LLMProvider:
         self._lock = threading.RLock()
         self.api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
         self.model_name = (os.getenv("SENTINEL_LLM_MODEL") or "gemini-4-hydrogen").strip()
-        self.timeout_seconds = float(os.getenv("SENTINEL_LLM_TIMEOUT_SECONDS", "15"))
+        self.timeout_seconds = float(os.getenv("SENTINEL_LLM_TIMEOUT_SECONDS", "45"))
         self._memory_cache: dict[str, dict[str, Any]] = {}
         self._replay_store: dict[str, dict[str, Any]] = self._load_replay_store()
+        self._client_cache: Optional[tuple[str, int, Any]] = None
 
     def reload_from_env(self) -> None:
         """Refresh configuration from environment variables (thread-safe)."""
         with self._lock:
             self.api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
             self.model_name = (os.getenv("SENTINEL_LLM_MODEL") or "gemini-4-hydrogen").strip()
-            self.timeout_seconds = float(os.getenv("SENTINEL_LLM_TIMEOUT_SECONDS", "15"))
+            self.timeout_seconds = float(os.getenv("SENTINEL_LLM_TIMEOUT_SECONDS", "45"))
+            self._client_cache = None
+
+    def _get_client(self, genai_module: Any, timeout_ms: int) -> Any:
+        """Reuse a single google-genai Client with explicit millisecond timeout and no hidden SDK retry loops."""
+        with self._lock:
+            if (
+                self._client_cache is not None
+                and self._client_cache[0] == self.api_key
+                and self._client_cache[1] == timeout_ms
+            ):
+                return self._client_cache[2]
+            client = genai_module.Client(
+                api_key=self.api_key,
+                http_options={
+                    "timeout": timeout_ms,
+                    "retry_options": {"attempts": 1},
+                },
+            )
+            self._client_cache = (self.api_key, timeout_ms, client)
+            return client
 
     @property
     def timeout_ms(self) -> int:
@@ -326,47 +347,43 @@ class LLMProvider:
             )
 
         last_err = ""
-        for attempt in range(2):
-            try:
-                client = genai.Client(
-                    api_key=self.api_key,
-                    http_options={"timeout": timeout_ms},
-                )
-                interaction = client.interactions.create(
-                    model=model_name,
-                    input=f"{prompt}\n\nCONTEXT JSON:\n{json.dumps(context, default=str)}",
-                    timeout=timeout_seconds,
-                    response_format={
-                        "type": "text",
-                        "mime_type": "application/json",
-                        "schema": schema_cls.model_json_schema(),
-                    },
-                )
-                raw_text = getattr(interaction, "output_text", None) or ""
-                if not raw_text.strip():
-                    raise ValueError("Empty output_text returned from Gemini API.")
-                parsed = schema_cls.model_validate_json(raw_text).model_dump()
-                entry = self._save_replay_entry(req_hash, model_name, parsed)
-                with self._lock:
-                    self._memory_cache[req_hash] = entry
-                return LLMCallResult(
-                    success=True,
-                    mode_used="HYBRID",
-                    model_name=model_name,
-                    data=parsed,
-                    cached=False,
-                    live_called=True,
-                )
-            except Exception as exc:
-                last_err = str(exc)
-                logger.warning("Gemini API attempt %d failed for '%s': %s", attempt + 1, task_name, exc)
+        try:
+            client = self._get_client(genai, timeout_ms)
+            interaction = client.interactions.create(
+                model=model_name,
+                input=f"{prompt}\n\nCONTEXT JSON:\n{json.dumps(context, default=str)}",
+                timeout=timeout_seconds,
+                response_format={
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": schema_cls.model_json_schema(),
+                },
+            )
+            raw_text = getattr(interaction, "output_text", None) or ""
+            if not raw_text.strip():
+                raise ValueError("Empty output_text returned from Gemini API.")
+            parsed = schema_cls.model_validate_json(raw_text).model_dump()
+            entry = self._save_replay_entry(req_hash, model_name, parsed)
+            with self._lock:
+                self._memory_cache[req_hash] = entry
+            return LLMCallResult(
+                success=True,
+                mode_used="HYBRID",
+                model_name=model_name,
+                data=parsed,
+                cached=False,
+                live_called=True,
+            )
+        except Exception as exc:
+            last_err = str(exc)
+            logger.warning("Gemini API call failed for '%s' (model=%s): %s", task_name, model_name, exc)
 
         return LLMCallResult(
             success=False,
             mode_used="RULES",
             model_name=model_name,
             live_called=True,
-            error=f"Live LLM call failed after retry ({last_err}); fell back to RULES.",
+            error=f"Live LLM call failed ({last_err}); fell back to RULES.",
         )
 
     def generate_text(
