@@ -278,3 +278,45 @@ def test_llm_provider_single_attempt_no_retry_loop_and_model_propagation(monkeyp
     assert calls[0]["timeout"] == 45.0
     client_cached = prov._client_cache[2]
     assert client_cached.http_options == {"timeout": 45000, "retry_options": {"attempts": 1}}
+
+
+def test_model_override_propagation_single_and_multi_agent():
+    sid = "ws-model-prop"
+    ws = client.get(f"/api/workspace?session_id={sid}").json()["state"]
+    assert ws["settings"]["default_model"] == "gemini-2.5-flash"
+    assert ws["agents"]["general"]["model_id"] == "gemini-2.5-flash"
+
+    # Updating workspace settings propagates to built-in agents
+    upd_set = client.patch(
+        "/api/settings",
+        json={"session_id": sid, "default_model": "gemini-3.5-flash-lite", "orchestrator_model": "gemini-3.5-flash-lite"},
+    )
+    assert upd_set.status_code == 200
+    assert upd_set.json()["state"]["agents"]["general"]["model_id"] == "gemini-3.5-flash-lite"
+
+    # Single-agent General Assistant with conversation model_override
+    c_gen = client.post(
+        "/api/conversations",
+        json={"session_id": sid, "mode": "single", "agent_id": "general", "model_override": "gemini-3.8-flash"},
+    ).json()["conversation"]["conversation_id"]
+    r_gen = client.post("/api/chat", json={"session_id": sid, "conversation_id": c_gen, "message": "What is 6 * 7?"})
+    assert r_gen.status_code == 200
+    assert r_gen.json()["assistant_message"]["model_used"] == "gemini-3.8-flash"
+
+    # Multi-agent orchestration with conversation model_override
+    c_multi = client.post(
+        "/api/conversations",
+        json={"session_id": sid, "mode": "multi", "agent_id": "orchestrator", "model_override": "gemini-3.8-flash"},
+    ).json()["conversation"]["conversation_id"]
+    r_multi = client.post(
+        "/api/chat",
+        json={
+            "session_id": sid,
+            "conversation_id": c_multi,
+            "message": "Research multi-agent patterns and create a short implementation plan.",
+        },
+    )
+    assert r_multi.status_code == 200
+    msg = r_multi.json()["assistant_message"]
+    assert msg["model_used"] == "gemini-3.8-flash"
+    assert all(t["model_used"] == "gemini-3.8-flash" for t in msg["tasks"])

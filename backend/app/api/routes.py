@@ -43,7 +43,7 @@ def get_store() -> StateStore:
 
 def _init_workspace(session_id: str) -> WorkspaceState:
     llm_status = get_llm_provider().get_health_status()
-    default_model = llm_status.get("model") or "gemini-4-hydrogen"
+    default_model = llm_status.get("model") or "gemini-2.5-flash"
     agents = build_default_agents(default_model=default_model)
     first_conv = Conversation(
         title="Multi-Agent Workspace",
@@ -103,7 +103,7 @@ class AgentCreateReq(BaseModel):
     role: str = Field(min_length=2, max_length=80)
     description: str = Field(min_length=4, max_length=400)
     system_instructions: str = Field(min_length=4, max_length=4000)
-    model_id: str = "gemini-4-hydrogen"
+    model_id: str = "gemini-2.5-flash"
     allowed_tools: list[str] = Field(default_factory=list)
     capabilities: list[str] = Field(default_factory=list)
     collaboration_enabled: bool = True
@@ -555,7 +555,11 @@ def update_settings(req: SettingsUpdateReq) -> dict[str, Any]:
     with store.session_lock(req.session_id):
         state = _get_or_init_state(req.session_id)
         if req.default_model is not None:
+            prev_default = state.settings.default_model
             state.settings.default_model = req.default_model
+            for ag in state.agents.values():
+                if not ag.is_custom and ag.model_id == prev_default:
+                    ag.model_id = req.default_model
         if req.orchestrator_model is not None:
             state.settings.orchestrator_model = req.orchestrator_model
         if req.allow_parallel_execution is not None:

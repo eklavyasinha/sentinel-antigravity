@@ -111,7 +111,7 @@ class LLMProvider:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self.api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
-        self.model_name = (os.getenv("SENTINEL_LLM_MODEL") or "gemini-4-hydrogen").strip()
+        self.model_name = (os.getenv("SENTINEL_LLM_MODEL") or "gemini-2.5-flash").strip()
         self.timeout_seconds = float(os.getenv("SENTINEL_LLM_TIMEOUT_SECONDS", "45"))
         self._memory_cache: dict[str, dict[str, Any]] = {}
         self._replay_store: dict[str, dict[str, Any]] = self._load_replay_store()
@@ -121,7 +121,7 @@ class LLMProvider:
         """Refresh configuration from environment variables (thread-safe)."""
         with self._lock:
             self.api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
-            self.model_name = (os.getenv("SENTINEL_LLM_MODEL") or "gemini-4-hydrogen").strip()
+            self.model_name = (os.getenv("SENTINEL_LLM_MODEL") or "gemini-2.5-flash").strip()
             self.timeout_seconds = float(os.getenv("SENTINEL_LLM_TIMEOUT_SECONDS", "45"))
             self._client_cache = None
 

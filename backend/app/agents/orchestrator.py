@@ -485,7 +485,7 @@ class WorkspaceOrchestrator:
                     tools=tools,
                     llm=self.llm,
                     budget=budget,
-                    model_override=conv.model_override or ag.model_id,
+                    model_override=conv.model_override or ag.model_id or self.state.settings.default_model,
                 )
                 return aid, out
 

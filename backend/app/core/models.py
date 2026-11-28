@@ -58,7 +58,7 @@ class AgentConfig(BaseModel):
     description: str
     system_instructions: str
     capabilities: list[str] = Field(default_factory=list)
-    model_id: str = "gemini-4-hydrogen"
+    model_id: str = "gemini-2.5-flash"
     allowed_tools: list[str] = Field(default_factory=list)
     collaboration_enabled: bool = True
     is_custom: bool = False
@@ -212,8 +212,8 @@ class MemoryItem(BaseModel):
 
 
 class WorkspaceSettings(BaseModel):
-    default_model: str = "gemini-4-hydrogen"
-    orchestrator_model: str = "gemini-4-hydrogen"
+    default_model: str = "gemini-2.5-flash"
+    orchestrator_model: str = "gemini-2.5-flash"
     allow_parallel_execution: bool = True
     max_delegation_depth: int = 3
     max_iterations: int = 6

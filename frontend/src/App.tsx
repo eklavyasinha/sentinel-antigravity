@@ -76,9 +76,11 @@ export default function App() {
 
   const handleNewMultiChat = async () => {
     setErrorMsg(null);
+    const preferredModel = activeConversation?.model_override || state?.settings.default_model;
     const res = await sentinelApi.createConversation(sessionId, {
       mode: 'multi',
       agent_id: 'orchestrator',
+      model_override: preferredModel,
     });
     setState(res.state);
     setActiveView('chat');
@@ -87,6 +89,7 @@ export default function App() {
 
   const handleOpenAgentChat = async (agentId: string) => {
     setErrorMsg(null);
+    const preferredModel = activeConversation?.model_override || state?.settings.default_model;
     const existing = conversationsList.find((c) => c.mode === 'single' && c.agent_id === agentId);
     if (existing) {
       const res = await sentinelApi.activateConversation(sessionId, existing.conversation_id);
@@ -95,6 +98,7 @@ export default function App() {
       const res = await sentinelApi.createConversation(sessionId, {
         mode: agentId === 'orchestrator' ? 'multi' : 'single',
         agent_id: agentId,
+        model_override: preferredModel,
       });
       setState(res.state);
     }
@@ -301,7 +305,11 @@ export default function App() {
                 const res = await sentinelApi.updateConversation(sessionId, activeConversation.conversation_id, {
                   model_override: modelId,
                 });
-                setState(res.state);
+                const settingsRes = await sentinelApi.updateSettings(sessionId, {
+                  default_model: modelId,
+                  orchestrator_model: modelId,
+                });
+                setState(settingsRes.state || res.state);
               }}
               onUploadFile={handleUploadFile}
               onConfigureAgent={(aid) => {

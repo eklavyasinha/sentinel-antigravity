@@ -7,7 +7,7 @@ from typing import Optional
 from app.core.models import AgentConfig, WorkspaceState, utc_now_iso
 
 
-def build_default_agents(default_model: str = "gemini-4-hydrogen") -> dict[str, AgentConfig]:
+def build_default_agents(default_model: str = "gemini-2.5-flash") -> dict[str, AgentConfig]:
     """Build the 10 default specialized agents for the Sentinel AI Workspace."""
     defs = [
         AgentConfig(

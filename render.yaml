@@ -11,6 +11,6 @@ services:
       - key: SENTINEL_SQLITE_PATH
         value: /app/data/sentinel.db
       - key: SENTINEL_LLM_MODEL
-        value: gemini-4-hydrogen
+        value: gemini-2.5-flash
       - key: GEMINI_API_KEY
         sync: false
