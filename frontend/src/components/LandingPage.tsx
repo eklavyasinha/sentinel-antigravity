@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { ArrowRight, Bot, Cpu, Layers, Sparkles, Wrench } from 'lucide-react';
 import { EditorialReveal, SENTINEL_EASE } from '../motion/primitives';
 import { HeroAtmosphere } from './HeroAtmosphere';
+import { ScrollDotAtmosphere } from './ScrollDotAtmosphere';
 import type { ExecutionMode } from '../types/sentinel';
 
 interface LandingPageProps {
@@ -59,8 +60,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const reduce = useReducedMotion();
   const heroRef = useRef<HTMLElement>(null);
+  const paperRef = useRef<HTMLDivElement>(null);
   const [showStickyCta, setShowStickyCta] = useState(false);
   const [capIdx, setCapIdx] = useState(0);
+
+  const { scrollYProgress: paperProgress } = useScroll({
+    target: paperRef,
+    offset: ['start end', 'start start'],
+  });
+  const paperRadius = useTransform(paperProgress, [0, 1], [34, 18]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -215,9 +223,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       {/* WARM CREAM PAPER SHEET RISING OVER THE DEEP WATER (#F4EFE4, rounded-t-[30px]) */}
       <div className="relative bg-[#00254D]">
-        <div className="bg-[#F4EFE4] text-[#1C1A17] rounded-t-[30px]">
+        <motion.div
+          ref={paperRef}
+          style={reduce ? undefined : { borderTopLeftRadius: paperRadius, borderTopRightRadius: paperRadius }}
+          className="relative bg-[#F4EFE4] text-[#1C1A17] rounded-t-[30px] overflow-hidden"
+        >
+          <ScrollDotAtmosphere containerRef={paperRef} />
+
           {/* ARCHITECTURE & CAPABILITY SWITCHER */}
-          <section className="max-w-5xl mx-auto px-6 py-24 space-y-10">
+          <section className="relative z-10 max-w-5xl mx-auto px-6 py-24 space-y-10">
             <div className="text-center space-y-5">
               <EditorialReveal>
                 <h2 className="font-serif font-normal text-[clamp(44px,7.5vw,108px)] leading-[1.02] tracking-[-0.04em] text-[#1C1A17]">
@@ -244,32 +258,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <EditorialReveal delay={0.1}>
               <div className="mx-auto max-w-4xl rounded-[26px] bg-[#05192C] border border-black/15 p-6 sm:p-8 text-[#EAF4FB] shadow-xl">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/10 font-mono text-[11px]">
-                  <span className="text-[#FA0E1C] font-semibold tracking-wider">{activeCap.badge}</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[#EAF4FB]">
-                    {agentCount} Agents • {modelCount} Gemini Models
-                  </span>
-                </div>
-                <div className="py-6 grid md:grid-cols-12 gap-6 items-center">
-                  <div className="md:col-span-7 space-y-3">
-                    <h3 className="font-serif text-3xl sm:text-4xl text-white leading-tight">{activeCap.title}</h3>
-                    <p className="text-sm text-[#EAF4FB]/80 leading-relaxed">{activeCap.desc}</p>
-                  </div>
-                  <div className="md:col-span-5 bg-[#01070E]/60 rounded-[16px] p-4 border border-white/10 space-y-2.5 text-xs font-mono">
-                    {activeCap.highlights.map((item) => (
-                      <div key={item} className="flex items-start gap-2 text-sky-300">
-                        <span className="text-[#FA0E1C]">→</span>
-                        <span>{item}</span>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeCap.id}
+                    initial={reduce ? undefined : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduce ? undefined : { opacity: 0, y: -8 }}
+                    transition={{ duration: 0.28, ease: SENTINEL_EASE }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/10 font-mono text-[11px]">
+                      <span className="text-[#FA0E1C] font-semibold tracking-wider">{activeCap.badge}</span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[#EAF4FB]">
+                        {agentCount} Agents • {modelCount} Gemini Models
+                      </span>
+                    </div>
+                    <div className="py-6 grid md:grid-cols-12 gap-6 items-center">
+                      <div className="md:col-span-7 space-y-3">
+                        <h3 className="font-serif text-3xl sm:text-4xl text-white leading-tight">{activeCap.title}</h3>
+                        <p className="text-sm text-[#EAF4FB]/80 leading-relaxed">{activeCap.desc}</p>
                       </div>
-                    ))}
-                  </div>
-                </div>
+                      <div className="md:col-span-5 bg-[#01070E]/60 rounded-[16px] p-4 border border-white/10 space-y-2.5 text-xs font-mono">
+                        {activeCap.highlights.map((item) => (
+                          <div key={item} className="flex items-start gap-2 text-sky-300">
+                            <span className="text-[#FA0E1C]">→</span>
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </EditorialReveal>
           </section>
 
           {/* PRINCIPLES (Preserved 4-Card Warm Editorial Grid) */}
-          <section className="max-w-6xl mx-auto px-6 pb-24 space-y-12">
+          <section className="relative z-10 max-w-6xl mx-auto px-6 pb-24 space-y-12">
             <EditorialReveal>
               <h2 className="font-serif font-normal text-[clamp(44px,7.5vw,108px)] leading-[1.02] tracking-[-0.04em] text-[#1C1A17]">
                 Workspace principles<span className="text-[#FA0E1C]">.</span>
@@ -302,19 +326,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 const Icon = card.icon;
                 return (
                   <EditorialReveal key={card.title} delay={idx * 0.06}>
-                    <div className="bg-[#FBF8F1] border border-black/[0.06] rounded-[22px] p-7 sm:p-8 min-h-[210px] h-full flex flex-col justify-between">
+                    <motion.div
+                      whileHover={reduce ? undefined : { y: -4, boxShadow: '0 16px 36px rgba(28, 26, 23, 0.08)' }}
+                      transition={{ duration: 0.25, ease: SENTINEL_EASE }}
+                      className="bg-[#FBF8F1] border border-black/[0.06] rounded-[22px] p-7 sm:p-8 min-h-[210px] h-full flex flex-col justify-between"
+                    >
                       <div className="space-y-3">
                         <Icon className="w-5 h-5 text-[#FA0E1C]" />
                         <h3 className="font-serif text-2xl text-[#1C1A17] leading-snug">{card.title}</h3>
                       </div>
                       <p className="text-sm text-[#46423A] leading-relaxed pt-4">{card.body}</p>
-                    </div>
+                    </motion.div>
                   </EditorialReveal>
                 );
               })}
             </div>
           </section>
-        </div>
+        </motion.div>
       </div>
 
       {/* SECTION 6 — CLEAN #0C0C0C FOOTER */}
